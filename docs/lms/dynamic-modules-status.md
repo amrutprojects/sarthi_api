@@ -15,6 +15,6 @@ Wave 9, Amrut part (25 Nov 2026). Switch `DYNAMIC_MODULES_ENABLED`, off by defau
 - Red on untouched code too: `announcements`, `board`, `student-import-matrix` (religion-in-english), `edp-portal` (OTP timing).
 
 **Next step**
-- lms-api: a light `GET /tenant/v1/courses` with titles (the catalogue also sends batches and trainers), `entity_code` on the
+- lms-api: a light `GET /tenant/v1/courses` with titles (the catalogue also sends batches and trainers), an `entity_code` filter on the
   curriculum read, `training[].kind`, a new track accepted by intake (`technology_track_map`), `catalogue.read` on Amrut's key.
 - Then one run with both real APIs and the switch on.
