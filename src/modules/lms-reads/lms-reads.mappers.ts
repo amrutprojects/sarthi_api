@@ -175,6 +175,120 @@ export function mapTrack(raw: unknown): LmsTrack {
   };
 }
 
+/* ------------------------------------------------------------------ courses and curriculum (dynamic LMS) */
+
+export interface LmsCourse {
+  code: string;
+  /* The LMS entity that owns the course; null when the LMS does not name it. */
+  entityCode: string | null;
+  status: string;
+}
+
+/* The courses of API-100 (`{entities, courses, courses_total, page, page_size}`); its batches and trainers are dropped. */
+export function mapCourses(raw: unknown): { items: LmsCourse[]; page: number; pageSize: number; total: number } {
+  const r = obj(raw);
+  const entityCodes = new Map(arr(r.entities).map((e) => [obj(e).lms_entity_id, str(obj(e).entity_code)]));
+  const items = arr(r.courses).map((c) => ({
+    code: reqStr(obj(c).course_code),
+    entityCode: entityCodes.get(obj(c).lms_entity_id) ?? null,
+    status: reqStr(obj(c).status),
+  }));
+  return { items, page: num(r.page) || 1, pageSize: num(r.page_size) || 1, total: num(r.courses_total) || items.length };
+}
+
+/* A text of the LMS: plain, or one per language. `text` is the English one, else the first. */
+export interface LmsText {
+  text: string;
+  languages: Record<string, string>;
+}
+
+export function mapText(v: unknown): LmsText | null {
+  if (typeof v === 'string') return v.trim() ? { text: v, languages: {} } : null;
+  const languages = Object.fromEntries(
+    Object.entries(obj(v)).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].trim() !== ''),
+  );
+  const text = languages.en ?? Object.values(languages)[0];
+  return text === undefined ? null : { text, languages };
+}
+
+export interface LmsCurriculumModule {
+  moduleNo: number | null;
+  trackCode: string | null;
+  title: LmsText | null;
+  mandatory: boolean | null;
+  hours: { core: number | null; trainingMin: number | null; trainingMax: number | null };
+  units: {
+    code: string | null;
+    title: LmsText | null;
+    lessons: { title: LmsText | null; type: string | null; required: boolean | null }[];
+  }[];
+  training: { code: string | null; title: LmsText | null; kind: string | null; hoursMin: number | null; hoursMax: number | null }[];
+  assessments: { title: LmsText | null; type: string | null }[];
+  gates: { no: number | null; title: LmsText | null }[];
+}
+
+export interface LmsCurriculum {
+  courseCode: string;
+  entityCode: string | null;
+  title: LmsText | null;
+  languages: string[];
+  versionNo: number | null;
+  publishedAt: string | null;
+  modules: LmsCurriculumModule[];
+}
+
+const boolOrNull = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null);
+
+function mapCurriculumModule(raw: unknown): LmsCurriculumModule {
+  const m = obj(raw);
+  const h = obj(m.hours);
+  return {
+    moduleNo: numOrNull(m.module_no),
+    trackCode: str(m.track_code),
+    title: mapText(m.title),
+    mandatory: boolOrNull(m.mandatory),
+    hours: { core: numOrNull(h.core), trainingMin: numOrNull(h.training_min), trainingMax: numOrNull(h.training_max) },
+    units: arr(m.units)
+      .map(obj)
+      .map((u) => ({
+        code: str(u.code),
+        title: mapText(u.title),
+        lessons: arr(u.lessons)
+          .map(obj)
+          .map((l) => ({ title: mapText(l.title), type: str(l.type), required: boolOrNull(l.required) })),
+      })),
+    training: arr(m.training)
+      .map(obj)
+      .map((t) => ({
+        code: str(t.code),
+        title: mapText(t.title),
+        kind: str(t.kind),
+        hoursMin: numOrNull(t.hours_min),
+        hoursMax: numOrNull(t.hours_max),
+      })),
+    assessments: arr(m.assessments)
+      .map(obj)
+      .map((a) => ({ title: mapText(a.title), type: str(a.type) })),
+    gates: arr(m.gates)
+      .map(obj)
+      .map((g) => ({ no: numOrNull(g.no), title: mapText(g.title) })),
+  };
+}
+
+/* `courseCode`: the code asked for, when the answer does not repeat it. */
+export function mapCurriculum(raw: unknown, courseCode: string): LmsCurriculum {
+  const r = obj(raw);
+  return {
+    courseCode: str(r.course_code) ?? courseCode,
+    entityCode: str(r.entity_code),
+    title: mapText(r.title),
+    languages: strList(r.languages),
+    versionNo: numOrNull(r.version_no),
+    publishedAt: str(r.published_at),
+    modules: arr(r.modules).map(mapCurriculumModule),
+  };
+}
+
 /* ------------------------------------------------------------------ districts (entity-owned, ERD-1) */
 
 export interface LmsDistrict {

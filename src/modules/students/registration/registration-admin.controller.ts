@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { MESSAGES } from '../../../constants/api-response.constants';
 import { body, params, query } from '../../../middleware/validate-request.middleware';
+import { trackListService } from '../../lms-tracks';
 import { asyncHandler } from '../../../shared/http/async-handler';
 import { ApiResponse } from '../../../utils/api-response';
 import { registrationAdminService } from './registration-admin.service';
@@ -15,6 +16,13 @@ export const registrationAdminController = {
     const unmask = req.auth!.permissions.has('registrations.update');
     const page = await registrationAdminService.list(query<ListRegistrationsQuery>(req), { unmask, req });
     ApiResponse.ok(res, page.items, MESSAGES.retrieved('Registrations'), page.meta);
+  }),
+
+  tracks: asyncHandler(async (_req: Request, res: Response) => {
+    const list = await trackListService.load();
+    const tracks = list.options.map(({ code, name, nameMr }) => ({ code, name, nameMr }));
+    res.setHeader('Cache-Control', 'private, no-store');
+    ApiResponse.ok(res, { source: list.source, tracks }, MESSAGES.retrieved('Tracks'));
   }),
 
   get: asyncHandler(async (req: Request, res: Response) => {

@@ -6,6 +6,7 @@ import { logger } from '../../../observability/logger';
 import { PG_ERROR } from '../../../shared/constants/app.constants';
 import { AppError } from '../../../shared/errors/app-error';
 import { auditService } from '../../audit';
+import { trackListService } from '../../lms-tracks';
 import { mastersService, type MasterKey, type MasterLookup, type MasterRef } from '../../masters';
 import { rowChecksum, validateCandidate } from '../import/row-validator';
 import { Student, type StudentProfile } from '../register/student.entity';
@@ -94,7 +95,7 @@ export const registrationService = {
     body: RegistrationBody,
     admin?: AdminRegistrationContext,
   ): Promise<RegistrationResult & { studentId: string }> {
-    const masters = await mastersService.loadLookup();
+    const [masters, tracks] = await Promise.all([mastersService.loadLookup(), trackListService.load()]);
     const { region_id, caste_id, education_id, documents: declared, ...rest } = body;
     const refs = resolveMasters(masters, { region_id, caste_id, education_id }, declared ?? []);
 
@@ -105,7 +106,7 @@ export const registrationService = {
       caste: refs.caste?.name ?? '',
       education_qualification: refs.education?.name ?? '',
     };
-    const { fields, issues } = validateCandidate(raw, masters);
+    const { fields, issues } = validateCandidate(raw, masters, tracks);
     /* Unlike a reviewed import, a public registration cannot carry waivable issues: every issue is a rejection. */
     const errors = [
       ...refs.errors,

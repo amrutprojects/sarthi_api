@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { listQuerySchema } from '../../../shared/utils/pagination';
 import { barcodeMap } from '../registration/registration-admin.validation';
 import { personName, registrationBody, text } from '../registration/registration.validation';
-import { TRACKS } from '../student.constants';
+import type { TrackList } from '../../lms-tracks';
 import { uuid } from '../../../shared/validation/common.validation';
 import {
   EDP_ADMIN_ROLES,
@@ -215,26 +215,29 @@ function mainRules(v: z.infer<typeof mainExtra>, ctx: z.RefinementCtx) {
 
 /* Step 1 (Basic Details) and step 2 (Main Form): the admin form's fields and rules plus the portal's own; technology is a track code. */
 const basicObject = registrationBody.pick(pick(EDP_BASIC_FIELDS)).merge(basicExtra).strict();
-const mainObject = registrationBody
-  .pick(pick(EDP_MAIN_FIELDS))
-  .extend({
-    technology: z
-      .string({ required_error: 'Technology is required' })
-      .trim()
-      .refine((v) => TRACKS.some((t) => t.code === v), 'Select a technology from the list'),
-  })
-  .merge(mainExtra)
-  .strict();
+const mainObject = (tracks: TrackList) =>
+  registrationBody
+    .pick(pick(EDP_MAIN_FIELDS))
+    .extend({
+      technology: z
+        .string({ required_error: 'Technology is required' })
+        .trim()
+        .refine((v) => tracks.isOffered(v), 'Select a technology from the list'),
+    })
+    .merge(mainExtra)
+    .strict();
 export const basicStep = basicObject.superRefine(basicRules);
-export const mainStep = mainObject.superRefine(mainRules);
-export const fullForm = basicObject
-  .merge(mainObject)
-  .strict()
-  .superRefine((v, ctx) => {
-    basicRules(v, ctx);
-    mainRules(v, ctx);
-  });
-export type EdpForm = z.infer<typeof fullForm>;
+/* Checked against the track list in force (trackListService.load()). */
+export const mainStep = (tracks: TrackList) => mainObject(tracks).superRefine(mainRules);
+export const fullForm = (tracks: TrackList) =>
+  basicObject
+    .merge(mainObject(tracks))
+    .strict()
+    .superRefine((v, ctx) => {
+      basicRules(v, ctx);
+      mainRules(v, ctx);
+    });
+export type EdpForm = z.infer<ReturnType<typeof fullForm>>;
 export const EDP_REGISTRATION_FIELDS = Object.keys(registrationBody.shape) as (keyof typeof registrationBody.shape)[];
 
 export const stepParams = z.object({ step: z.enum(['1', '2', '3']).transform(Number) });

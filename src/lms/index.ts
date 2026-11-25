@@ -8,6 +8,7 @@ import { lmsCourseModuleRouter } from './course-module/course-module.routes';
 import { lmsCalendarRouter } from './calendar/calendar.routes';
 import { lmsFormFieldRouter } from './form-field/form-field.routes';
 import { lmsTrackVariantRouter } from './track-variant/track-variant.routes';
+import { curriculumReadOnly } from './curriculum-read-only';
 
 /*
  * /api/v1/lms — the LMS Admin masters (AMRUT_KALASH_03 LMS Admin specification).
@@ -26,6 +27,6 @@ lmsRouter.use('/entities', lmsEntityRouter);
 lmsRouter.use('/branding', lmsBrandingRouter);
 lmsRouter.use('/calendars', lmsCalendarRouter);
 lmsRouter.use('/form-fields', lmsFormFieldRouter);
-lmsRouter.use('/courses', lmsCourseRouter);
-lmsRouter.use('/course-modules', lmsCourseModuleRouter);
-lmsRouter.use('/track-variants', lmsTrackVariantRouter);
+lmsRouter.use('/courses', curriculumReadOnly, lmsCourseRouter);
+lmsRouter.use('/course-modules', curriculumReadOnly, lmsCourseModuleRouter);
+lmsRouter.use('/track-variants', curriculumReadOnly, lmsTrackVariantRouter);

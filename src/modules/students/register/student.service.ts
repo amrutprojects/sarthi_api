@@ -1,14 +1,14 @@
 import { AppDataSource } from '../../../config/database.config';
 import { env } from '../../../config/env.config';
 import { MESSAGES } from '../../../constants/api-response.constants';
-import { CENTRES, DOCUMENTS, IMPORT_COLUMNS, STUDENT_SOURCE, STUDENT_STATUS, TRACKS } from '../student.constants';
+import { CENTRES, DOCUMENTS, IMPORT_COLUMNS, STUDENT_SOURCE, STUDENT_STATUS } from '../student.constants';
 import { Student } from './student.entity';
 import { AppError } from '../../../shared/errors/app-error';
 import { decryptAadhaar, maskAadhaar, maskEmail, maskMobile } from '../aadhaar';
+import { trackListService, type TrackList } from '../../lms-tracks';
 import { templateCsv } from './import-template';
 import { NO_TRACK, type BucketCounts, type StudentBatchRef, type StudentBucket, type StudentSummary } from './student.types';
 
-const trackName = (code: string | null) => TRACKS.find((t) => t.code === code)?.name ?? null;
 const builtInCentreName = (code: string | null) => CENTRES.find((c) => c.code === code)?.name ?? null;
 
 /*
@@ -39,7 +39,10 @@ export function unmaskedContact(s: Student) {
 }
 
 /* Register view of a student: protected values are generated masked on the server and never sent in clear. */
-export function publicStudent(s: Student, detail = false, names?: Map<string, string>) {
+export function publicStudent(
+  s: Student,
+  { detail = false, names, tracks }: { detail?: boolean; names?: Map<string, string>; tracks: TrackList },
+) {
   const base = {
     id: s.id,
     code: s.code,
@@ -48,7 +51,7 @@ export function publicStudent(s: Student, detail = false, names?: Map<string, st
     centreCode: s.centreCode,
     centreName: (s.centreCode ? names?.get(s.centreCode) : undefined) ?? builtInCentreName(s.centreCode),
     trackCode: s.trackCode,
-    trackName: trackName(s.trackCode),
+    trackName: tracks.nameOf(s.trackCode),
     trackToBeConfirmed: !s.trackCode,
     caste: s.caste,
     educationQualification: s.educationQualification,
@@ -170,12 +173,16 @@ export class StudentService {
       .skip((q.page - 1) * q.limit)
       .take(q.limit)
       .getManyAndCount();
-    const [batches, names] = await Promise.all([this.liveBatches(items.map((s) => s.id)), centreNames(items.map((s) => s.centreCode))]);
+    const [batches, names, trackList] = await Promise.all([
+      this.liveBatches(items.map((s) => s.id)),
+      centreNames(items.map((s) => s.centreCode)),
+      trackListService.load(),
+    ]);
     return {
       items: items.map((s) => {
         const batch = batches.get(s.id) ?? null;
         return {
-          ...publicStudent(s, false, names),
+          ...publicStudent(s, { names, tracks: trackList }),
           enrolled: batch !== null && s.status === STUDENT_STATUS.RECEIVED && s.isActive,
           batch,
           ...(unmask ? { unmasked: unmaskedContact(s) } : {}),
@@ -281,7 +288,9 @@ export class StudentService {
       const { applications, eligible, enrolled } = tracks.find((t) => t.code === code) ?? zero;
       return { applications, eligible, enrolled };
     };
-    const knownTracks = new Set(TRACKS.map((t) => t.code));
+    const trackList = await trackListService.load();
+    const offered = trackList.options;
+    const offeredCodes = new Set(offered.map((t) => t.code));
     const knownSources: string[] = Object.values(STUDENT_SOURCE);
     const label = (name: string | null) => name ?? NOT_RECORDED;
     return {
@@ -293,11 +302,11 @@ export class StudentService {
       ],
       byCentre: centres,
       byTrack: [
-        ...TRACKS.map((t) => ({ code: t.code, name: t.name, ...trackRow(t.code) })),
-        /* A code outside the approved list (should not happen) is still counted, under its own code. */
+        ...offered.map((t) => ({ code: t.code, name: t.name, ...trackRow(t.code) })),
+        /* A track no longer offered is still counted, under its name, else its code. */
         ...tracks
-          .filter((t) => t.code !== null && !knownTracks.has(t.code))
-          .map((t) => ({ code: t.code, name: t.code!, ...trackRow(t.code) })),
+          .filter((t) => t.code !== null && !offeredCodes.has(t.code))
+          .map((t) => ({ code: t.code, name: trackList.nameOf(t.code) ?? t.code!, ...trackRow(t.code) })),
         { code: null, name: TRACK_TBC_NAME, ...trackRow(null) },
       ],
       byCaste: castes.map((r) => ({ ...r, name: label(r.name) })),
@@ -311,15 +320,16 @@ export class StudentService {
     if (!s) throw AppError.notFound(MESSAGES.notFound('Student'));
     /* The live batch, and `enrolled`, exactly as each list row carries them. */
     const batch = (await this.liveBatches([s.id])).get(s.id) ?? null;
-    return { ...publicStudent(s, true, await centreNames([s.centreCode])), enrolled: batch !== null && s.status === STUDENT_STATUS.RECEIVED && s.isActive, batch };
+    return { ...publicStudent(s, { detail: true, names: await centreNames([s.centreCode]), tracks: await trackListService.load() }), enrolled: batch !== null && s.status === STUDENT_STATUS.RECEIVED && s.isActive, batch };
   }
 
   /* Templates: see import-template.ts (CSV, Excel with instructions, matching sample documents ZIP). */
-  template(): string {
-    return templateCsv();
+  async template(): Promise<string> {
+    return templateCsv(await trackListService.load());
   }
 
-  reference() {
+  async reference() {
+    const tracks = await trackListService.load();
     return {
       columns: IMPORT_COLUMNS.map((c) => ({
         field: c.field,
@@ -328,7 +338,7 @@ export class StudentService {
         alternative: c.alternative ?? null,
         aliases: c.aliases,
       })),
-      tracks: TRACKS.map(({ code, name, aliases }) => ({ code, name, aliases })),
+      tracks: tracks.options.map(({ code, name, aliases }) => ({ code, name, aliases })),
       centres: CENTRES,
     };
   }

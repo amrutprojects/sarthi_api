@@ -22,6 +22,8 @@ export const LMS_READ_PERMISSIONS = {
   trainers: ['trainers.view', 'tot.view', LMS_INTEGRATION],
   /* Attendance. */
   attendance: ['attendance.view', LMS_INTEGRATION],
+  /* Dynamic LMS: the LMS curriculum, in the place of the Course, Module and Track Variant masters. */
+  curriculum: ['lms-courses.view', 'lms-course-modules.view', 'lms-track-variants.view', LMS_INTEGRATION],
 } as const satisfies Record<string, readonly string[]>;
 
 /* The switch probe (GET /lms-reads/status): anyone who may open one of the screens above. */
@@ -38,9 +40,17 @@ export const LMS_TENANT_READS = {
   trainers: { path: '/trainers', scope: 'stats.read' },
   attendance: { path: '/attendance', scope: 'delivery.read' },
   liveSessions: { path: '/live-sessions', scope: 'sessions.read' },
+  /* API-100: only its courses are read here. */
+  courses: { path: '/catalogue', scope: 'catalogue.read' },
+  curriculum: { path: '/courses', scope: 'catalogue.read' },
 } as const;
 
 export const LMS_READS_DISABLED = 'LMS_READS_DISABLED';
+export const DYNAMIC_MODULES_DISABLED = 'DYNAMIC_MODULES_DISABLED';
+
+/* Reads of a whole list (allTracks): rows per call, and the most calls one read may make. */
+export const LMS_FULL_PAGE_SIZE = 200;
+export const LMS_FULL_PAGES_MAX = 10;
 
 /*
  * G-2 "Show live LMS data" (live-data-setting.service.ts). Reading the state: anyone who opens an LMS screen (for the

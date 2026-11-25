@@ -1,11 +1,19 @@
 import type { Request, Response } from 'express';
 import { HTTP_STATUS } from '../../constants/api-response.constants';
-import { body, query } from '../../middleware/validate-request.middleware';
+import { body, params, query } from '../../middleware/validate-request.middleware';
 import { asyncHandler } from '../../shared/http/async-handler';
 import { ApiResponse } from '../../utils/api-response';
 import { liveDataSettingService } from './live-data-setting.service';
 import { lmsReadsService, type LmsReadResult } from './lms-reads.service';
-import type { LiveDataBody, LmsAttendanceQuery, LmsListQuery, LmsLiveSessionsQuery, LmsSummaryQuery } from './lms-reads.validation';
+import type {
+  LiveDataBody,
+  LmsAttendanceQuery,
+  LmsCourseParams,
+  LmsCoursesQuery,
+  LmsListQuery,
+  LmsLiveSessionsQuery,
+  LmsSummaryQuery,
+} from './lms-reads.validation';
 
 /*
  * Every data answer carries where it came from: X-Lms-Fetched-At (when the LMS produced it) and X-Lms-Cache
@@ -52,6 +60,12 @@ export const lmsReadsController = {
   }),
   tracks: asyncHandler(async (req: Request, res: Response) => {
     send(res, await lmsReadsService.tracks(query<LmsListQuery>(req)), 'LMS tracks retrieved successfully');
+  }),
+  courses: asyncHandler(async (req: Request, res: Response) => {
+    send(res, await lmsReadsService.courses(query<LmsCoursesQuery>(req)), 'LMS courses retrieved successfully');
+  }),
+  curriculum: asyncHandler(async (req: Request, res: Response) => {
+    send(res, await lmsReadsService.curriculum(params<LmsCourseParams>(req).courseCode), 'LMS curriculum retrieved successfully');
   }),
   districts: asyncHandler(async (req: Request, res: Response) => {
     send(res, await lmsReadsService.districts(query<LmsListQuery>(req)), 'LMS districts retrieved successfully');

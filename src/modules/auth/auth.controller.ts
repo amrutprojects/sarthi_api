@@ -1,3 +1,4 @@
+import { env } from '../../config/env.config';
 import { menuVisibilityService, rbacService } from '../roles-permissions';
 import { MESSAGES, RESPONSE_MESSAGES } from '../../constants/api-response.constants';
 import type { Request, Response } from 'express';
@@ -35,7 +36,14 @@ export const authController = {
     res.setHeader('Cache-Control', 'no-store');
     ApiResponse.ok(
       res,
-      { ...user, permissions: [...auth.permissions].sort(), hiddenMenus, portal, csrfToken: csrfTokenFor(auth.sessionId) },
+      {
+        ...user,
+        permissions: [...auth.permissions].sort(),
+        hiddenMenus,
+        portal,
+        features: { dynamicModules: env.DYNAMIC_MODULES_ENABLED },
+        csrfToken: csrfTokenFor(auth.sessionId),
+      },
       MESSAGES.retrieved('Current user'),
     );
   }),

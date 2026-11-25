@@ -6,6 +6,7 @@ import { AppError } from '../../../shared/errors/app-error';
 import { ApiResponse } from '../../../utils/api-response';
 import { asyncHandler } from '../../../shared/http/async-handler';
 import { buildMeta } from '../../../shared/utils/pagination';
+import { trackListService } from '../../lms-tracks';
 import { sampleDocumentsZip, templateXlsx } from '../register/import-template';
 import { studentService } from '../register/student.service';
 import fs from 'fs/promises';
@@ -22,16 +23,17 @@ type RowParams = { id: string; rowId: string };
 
 /* HTTP adapter for the import workflow: read the validated request, call importService, shape the response. */
 export const importController = {
-  template: (_req: Request, res: Response) => {
+  template: asyncHandler(async (_req: Request, res: Response) => {
+    const csv = await studentService.template();
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="student-import-template.csv"');
-    res.send(studentService.template());
-  },
+    res.send(csv);
+  }),
 
   templateXlsx: asyncHandler(async (_req: Request, res: Response) => {
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', 'attachment; filename="student-import-template.xlsx"');
-    res.send(await templateXlsx());
+    res.send(await templateXlsx(await trackListService.load()));
   }),
 
   sampleDocuments: asyncHandler(async (_req: Request, res: Response) => {
@@ -40,13 +42,13 @@ export const importController = {
     res.send(await sampleDocumentsZip());
   }),
 
-  reference: (_req: Request, res: Response) => {
+  reference: asyncHandler(async (_req: Request, res: Response) => {
     ApiResponse.ok(
       res,
-      { ...studentService.reference(), maxFileMb: env.IMPORT_MAX_FILE_MB, maxRows: env.IMPORT_MAX_ROWS },
+      { ...(await studentService.reference()), maxFileMb: env.IMPORT_MAX_FILE_MB, maxRows: env.IMPORT_MAX_ROWS },
       MESSAGES.retrieved('Import reference'),
     );
-  },
+  }),
 
   list: asyncHandler(async (req: Request, res: Response) => {
     const q = query<ListBatchesQuery>(req);

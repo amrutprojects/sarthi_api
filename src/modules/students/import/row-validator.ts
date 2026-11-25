@@ -1,3 +1,4 @@
+import { FIXED_TRACK_LIST, trackKey, type TrackList } from '../../lms-tracks';
 import crypto from 'crypto';
 import {
   APPROVED_STATUS,
@@ -12,7 +13,6 @@ import {
   RELIGION_SPELLINGS,
   RELIGIONS,
   SOURCE_TIME_ZONE_OFFSET,
-  TRACKS,
   TRACKS_NOT_OFFERED,
   type IssueCode,
 } from '../student.constants';
@@ -104,9 +104,11 @@ export interface ImportProfile {
 
 export type ImportRowValues = NormalisedRow & ImportProfile;
 
-/* What validateRow needs besides the row: the geography masters and the file's other columns. */
+/* What validateRow needs besides the row: the geography masters, the track list and the file's other columns. */
 export interface ImportContext {
   geography?: GeographyLookup;
+  /* The track list in force (trackListService.load()); the built-in list when absent. */
+  tracks?: TrackList;
   /* This row's values of the columns no field reads (header → value). */
   extra?: Record<string, string>;
   /* field → header as written in the file (names kept values after the source's own column). */
@@ -141,13 +143,7 @@ export const zipPathKey = (p: string) => p.toLowerCase();
 const NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const keyify = (v: string) => v.toLowerCase().replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-const TRACK_BY_ALIAS = new Map<string, string>();
-for (const t of TRACKS) {
-  TRACK_BY_ALIAS.set(keyify(t.code), t.code);
-  for (const a of [t.name, ...t.aliases]) TRACK_BY_ALIAS.set(keyify(a), t.code);
-}
-const NOT_OFFERED = new Set(TRACKS_NOT_OFFERED.map(keyify));
+const NOT_OFFERED = new Set(TRACKS_NOT_OFFERED.map(trackKey));
 
 /*
  * ISO YYYY-MM-DD only: other formats are ambiguous (DD/MM vs MM/DD) and are never guessed. Excel dates arrive as ISO.
@@ -285,9 +281,14 @@ export type CandidateFields = Pick<
  * Validates and normalises the candidate's personal details (Table 81): names, contact, date of birth, Aadhaar,
  * reference values, track, qualification and declaration. The single source of these rules for every entry point.
  * Region (course centre), caste and education are matched against the active masters in `masters`, by code or name,
- * case-insensitively; the caller loads the lookup once (per batch or request), since this function is synchronous.
+ * case-insensitively; the caller loads the lookup once (per batch or request), since this function is synchronous. The
+ * track is matched against `tracks` (trackListService.load(), loaded once in the same way).
  */
-export function validateCandidate(raw: Record<string, string>, masters: MasterLookup): { fields: CandidateFields; issues: RowIssue[] } {
+export function validateCandidate(
+  raw: Record<string, string>,
+  masters: MasterLookup,
+  tracks: TrackList = FIXED_TRACK_LIST,
+): { fields: CandidateFields; issues: RowIssue[] } {
   const issues: RowIssue[] = [];
   const get = (f: string) => (raw[f] ?? '').toString();
   const add = (field: string, code: IssueCode, message: string) => issues.push({ field, code, message });
@@ -366,10 +367,10 @@ export function validateCandidate(raw: Record<string, string>, masters: MasterLo
   else if (!region) add('course_centre', 'REF_UNKNOWN', 'Course centre does not match an active region code or name');
 
   const trackSourceValue = collapse(get('technology'));
-  const trackCode = trackSourceValue ? (TRACK_BY_ALIAS.get(keyify(trackSourceValue)) ?? null) : null;
+  const trackCode = trackSourceValue ? tracks.match(trackSourceValue) : null;
   if (!trackSourceValue) add('technology', 'REQUIRED', 'Technology / third module selection is required');
   else if (!trackCode) {
-    if (NOT_OFFERED.has(keyify(trackSourceValue)))
+    if (NOT_OFFERED.has(trackKey(trackSourceValue)))
       add('technology', 'TRACK_NOT_OFFERED', `"${trackSourceValue}" is not an approved Module 3 track`);
     else add('technology', 'REF_UNKNOWN', 'Technology option does not match an approved track');
   }
@@ -506,7 +507,7 @@ export function validateRow(
   else if (sourceRecordId.length > 64) add('source_record_id', 'TEXT_TOO_LONG', 'Source record ID is longer than 64 characters');
 
   const layout = adaptLayout(raw, masters, geo, keep);
-  const candidate = validateCandidate(layout.out, masters);
+  const candidate = validateCandidate(layout.out, masters, ctx.tracks);
   for (const i of candidate.issues) {
     if (layout.nameFrom && i.field === 'last_name' && i.code === 'REQUIRED')
       i.message = `${headerOf(layout.nameFrom)} has only one word: a last name is required`;

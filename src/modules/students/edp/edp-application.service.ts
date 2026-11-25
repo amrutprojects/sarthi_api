@@ -5,6 +5,7 @@ import { AppDataSource } from '../../../config/database.config';
 import { logger } from '../../../observability/logger';
 import { AppError } from '../../../shared/errors/app-error';
 import { auditService } from '../../audit';
+import { trackListService } from '../../lms-tracks';
 import { mastersService, type MasterLookup } from '../../masters';
 import { aadhaarBlindIndex, decryptAadhaar, encryptAadhaar, maskAadhaar } from '../aadhaar';
 import { documentStorage, safeSegment } from '../documents/document-storage';
@@ -15,7 +16,7 @@ import { prepareFiles } from '../registration/registration-admin.service';
 import { REGISTRATION_MESSAGES } from '../registration/registration.service';
 import { REGISTRATION_NUMBER_LOCK, REGISTRATION_NUMBER_RE, registrationNumberSql } from '../registration/registration-number';
 import { env } from '../../../config/env.config';
-import { CENTRES, DOCUMENTS, RELIGIONS, TRACKS } from '../student.constants';
+import { CENTRES, DOCUMENTS, RELIGIONS } from '../student.constants';
 import {
   EDP_APPLICATION_STATUS as STATUS,
   EDP_CGPA_SCALES,
@@ -178,6 +179,7 @@ const extFor = (mime: string) =>
 
 /* Names of the form's references, as they are now (also for a record since deactivated). */
 async function referenceNames(form: Partial<Form>) {
+  const tracks = await trackListService.load();
   const id = (v?: string) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
   const [row]: Record<string, string | null>[] = await AppDataSource.query(
     `SELECT (SELECT "name" FROM "castes" WHERE "id" = $1) AS "caste",
@@ -196,7 +198,7 @@ async function referenceNames(form: Partial<Form>) {
     /* Typed, not a reference: shown as given. */
     taluka: form.taluka || null,
     religion: form.religion || null,
-    technology: TRACKS.find((t) => t.code === form.technology)?.name ?? (form.technology || null),
+    technology: tracks.nameOf(form.technology ?? null) ?? (form.technology || null),
     gender: form.gender || null,
     marital_status: form.marital_status || null,
   };
@@ -298,7 +300,7 @@ export const edpApplicationService = {
       educations: ref('education'),
       document_types: documentTypes(masters),
       religions: RELIGIONS,
-      tracks: TRACKS.map((t) => ({ code: t.code, name: t.name })),
+      tracks: (await trackListService.load()).options.map((t) => ({ code: t.code, name: t.name })),
       support: await edpSettingsService.support(),
       welcome: await edpSettingsService.welcome(),
       help: await edpSettingsService.help(),
@@ -391,7 +393,7 @@ export const edpApplicationService = {
                   masters.byId('region', student.regionId ?? '')?.name ??
                   CENTRES.find((c) => c.code === student.centreCode)?.name ??
                   student.centreCode,
-                technology: TRACKS.find((t) => t.code === student.trackCode)?.name ?? student.trackSourceValue,
+                technology: (await trackListService.load()).nameOf(student.trackCode) ?? student.trackSourceValue,
               },
             }
           : null,
@@ -455,7 +457,7 @@ export const edpApplicationService = {
     if (step === 2 && !p.basicCompletedAt) throw AppError.conflict('Please complete Step 1 – Basic Details first.');
     const masters = await mastersService.loadLookup();
     const errors: FieldError[] = [];
-    const parsed = (step === 1 ? basicStep : mainStep).safeParse(incoming);
+    const parsed = (step === 1 ? basicStep : mainStep(await trackListService.load())).safeParse(incoming);
     if (!parsed.success) errors.push(...zodErrors(parsed.error.issues));
     const values = (parsed.success ? parsed.data : {}) as Partial<Form>;
     if (parsed.success && step === 1) {
@@ -563,7 +565,7 @@ export const edpApplicationService = {
       /* body.barcodes is still accepted (an older page may send it) but not used: the portal asks for no barcodes. */
       const errors: FieldError[] = [];
       const form = { ...draftForm(p), email: account.email };
-      const parsed = fullForm.safeParse(form);
+      const parsed = fullForm(await trackListService.load()).safeParse(form);
       if (!parsed.success) errors.push(...zodErrors(parsed.error.issues));
       else {
         /* The references are checked as they stand now: a centre or allocation may have been deactivated since step 2. */

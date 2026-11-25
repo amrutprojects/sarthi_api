@@ -37,6 +37,11 @@ line, a response or the cache key. Errors keep the LMS's codes and request id, n
 | `/live-sessions?date&centreCode&batchCode&deliveryMode` | `GET /live-sessions` (API-110) | as `/sessions` | Live Training Monitor |
 | `/trainers?…` | `GET /trainers` | `trainers.view`, `tot.view`, `lms.view` | Trainers |
 | `/attendance?groupBy&dateFrom&dateTo&entityCode` | `GET /attendance` | `attendance.view`, `lms.view` | Attendance |
+| `/courses?page&limit` | the courses of `GET /catalogue` (API-100) | `lms-courses.view`, `lms-course-modules.view`, `lms-track-variants.view`, `lms.view` | LMS Curriculum |
+| `/courses/:courseCode/curriculum` | `GET /courses/{course_code}/curriculum` | as `/courses` | LMS Curriculum |
+
+The last two also need `DYNAMIC_MODULES_ENABLED` (off: `404 DYNAMIC_MODULES_DISABLED`) and the key scope **`catalogue.read`**.
+`404 LMS_NOT_FOUND` there means: no published version of the course for the tenant, or the LMS's own switch is off.
 
 Permissions are the existing `.view` codes of the Panel screens (no new code, no migration). List queries use the
 Panel conventions (`page`, `limit` ≤ 100) and become the LMS's `page` / `page_size`.
@@ -76,6 +81,11 @@ services), so the shapes are new: the LMS wire fields in camelCase, with these c
   status, trainerCode, attendance: { present, late, absent, excused }, updatedAt }`.
 - **Live sessions** `{ asOf, date, items: [{ id, batchCode, centreCode, deliveryMode, trainerCode, trainerName, topic,
   startsAt, endsAt, status, inProgress, enrolled, present, late }] }` (the LMS-internal `lms_entity_id` is dropped).
+- **Course** `{ code, entityCode, status }`. The batches and trainers the LMS's catalogue sends beside the courses are dropped.
+- **Curriculum** `{ courseCode, entityCode, title, languages, versionNo, publishedAt, modules: [{ moduleNo, trackCode, title,
+  mandatory, hours: { core, trainingMin, trainingMax }, units: [{ code, title, lessons: [{ title, type, required }] }],
+  training: [{ code, title, kind, hoursMin, hoursMax }], assessments: [{ title, type }], gates: [{ no, title }] }] }`. Every
+  title is `{ text, languages }` (the English text, else the first; the texts per language) or `null`.
 - **Trainer** `{ id, code, displayName, status, entityCode, centreCodes, batchCodes, updatedAt }` (no phone or e-mail;
   the LMS sends none).
 - **Attendance** `{ groupBy, dateFrom, dateTo, items: [{ code, batches, sessionsHeld, present, late, absent, excused,

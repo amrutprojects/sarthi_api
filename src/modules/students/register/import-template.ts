@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import { ZipFile } from 'yazl';
+import { FIXED_TRACK_LIST, type TrackList } from '../../lms-tracks';
 import { withVerhoeffDigit } from '../aadhaar';
 import { DOCUMENTS, IMPORT_COLUMNS } from '../student.constants';
 
@@ -28,13 +29,21 @@ interface SampleRow {
   files: { path: string; data: Buffer }[];
 }
 
-function sampleRows(): SampleRow[] {
+/* The technology of each sample row: the two labels of the built-in list, else the first tracks of the LMS's list. */
+function sampleTracks(tracks: TrackList): string[] {
+  if (tracks.source === 'fixed') return ['Cyber Security', 'AI-ML Engineer'];
+  const names = tracks.options.map((t) => t.name);
+  return [names[0], names[1] ?? names[0]];
+}
+
+function sampleRows(tracks: TrackList = FIXED_TRACK_LIST): SampleRow[] {
+  const [firstTrack, secondTrack] = sampleTracks(tracks);
   const people = [
     {
       n: 1,
       first: 'Asha',
       last: 'Synthetic',
-      track: 'Cyber Security',
+      track: firstTrack,
       centre: 'PUN',
       folder: (id: string, key: string, ext: string) => `${id}/${key.toLowerCase()}.${ext}`,
     },
@@ -42,7 +51,7 @@ function sampleRows(): SampleRow[] {
       n: 2,
       first: 'Vikram',
       last: 'Example',
-      track: 'AI-ML Engineer',
+      track: secondTrack,
       centre: 'Nashik',
       folder: (id: string, key: string, ext: string) => `${id}/${key.toLowerCase()}.${ext}`,
     },
@@ -93,14 +102,14 @@ const TEMPLATE_COLUMNS = IMPORT_COLUMNS.filter((c) => c.template !== false);
 const header = () => TEMPLATE_COLUMNS.map((c) => c.field);
 
 /* CSV template (UTF-8 with BOM so Excel opens Marathi text correctly). */
-export function templateCsv(): string {
+export function templateCsv(tracks: TrackList): string {
   const esc = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-  const lines = [header(), ...sampleRows().map((r) => header().map((h) => r.values[h] ?? ''))];
+  const lines = [header(), ...sampleRows(tracks).map((r) => header().map((h) => r.values[h] ?? ''))];
   return String.fromCharCode(0xfeff) + lines.map((l) => l.map(esc).join(',')).join('\r\n') + '\r\n';
 }
 
 /* Excel template: the data sheet (first sheet, read by the import) and an instructions sheet. */
-export async function templateXlsx(): Promise<Buffer> {
+export async function templateXlsx(tracks: TrackList): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'AMRUT × SUMAGO Admin';
   const ws = wb.addWorksheet('Students', { views: [{ state: 'frozen', ySplit: 1 }] });
@@ -116,7 +125,7 @@ export async function templateXlsx(): Promise<Buffer> {
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c.required || c.alternative ? 'FFFDEEDB' : 'FFF2EDE7' } };
     cell.note = `${c.label}${c.required ? ' (required)' : c.alternative ? ` (${c.alternative})` : ''}`;
   });
-  for (const r of sampleRows()) ws.addRow(r.values);
+  for (const r of sampleRows(tracks)) ws.addRow(r.values);
 
   const help = wb.addWorksheet('Instructions');
   help.columns = [{ width: 34 }, { width: 110 }];
@@ -147,6 +156,12 @@ export async function templateXlsx(): Promise<Buffer> {
       c.field,
       `${c.label}${c.required ? ' — required' : c.alternative ? ` — ${c.alternative}` : ''}`,
     ]),
+    /* The LMS's list can change at any time, so the file names the tracks it was made with. */
+    ...(tracks.source === 'lms'
+      ? [['', ''] as [string, string], ['Technology', 'Tracks on offer: write the code or the name'] as [string, string]].concat(
+          tracks.options.map((t): [string, string] => [t.code, t.name]),
+        )
+      : []),
   ];
   rows.forEach((r) => help.addRow(r));
   help.getRow(1).font = { bold: true, size: 13 };

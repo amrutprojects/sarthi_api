@@ -26,7 +26,7 @@ export interface StudentSummary {
   bySource: { source: string; count: number }[];
   /* Every active region of the regions master (code = students.centreCode), zeros included, ordered by name. */
   byCentre: (BucketCounts & { code: string; name: string })[];
-  /* T01..T12 in order, then null = track to be confirmed. */
+  /* The tracks on offer in order, then any other code students have, then null = track to be confirmed. */
   byTrack: (BucketCounts & { code: string | null; name: string })[];
   /* Applications per master value, highest first; id null = not recorded. */
   byCaste: { id: string | null; name: string; count: number }[];

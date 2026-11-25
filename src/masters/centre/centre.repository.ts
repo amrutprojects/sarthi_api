@@ -58,8 +58,8 @@ export class CentreRepository extends BaseRepository<Centre> {
     if (q.stateId) qb.andWhere('d.stateId = :stateId', { stateId: q.stateId });
     if (q.technologyCode)
       qb.andWhere(
-        `EXISTS (SELECT 1 FROM "edp_centre_technologies" ct JOIN "technology_tracks" tt ON tt."id" = ct."technologyTrackId"
-                 WHERE ct."centreId" = c."id" AND ct."isDelete" = false AND tt."code" = :technologyCode)`,
+        `EXISTS (SELECT 1 FROM "edp_centre_technologies" ct LEFT JOIN "technology_tracks" tt ON tt."id" = ct."technologyTrackId"
+                 WHERE ct."centreId" = c."id" AND ct."isDelete" = false AND coalesce(tt."code", ct."lmsTrackCode") = :technologyCode)`,
         { technologyCode: q.technologyCode },
       );
     if (q.search) {
@@ -81,15 +81,20 @@ export class CentreRepository extends BaseRepository<Centre> {
     return this.withParents(manager).andWhere('c.isActive = true').orderBy('c.name', 'ASC').addOrderBy('c.id').getMany();
   }
 
-  /* The allocated technologies of each centre (non-deleted allocations), in track order (T01, T02, …). */
+  /*
+   * The allocated technologies of each centre (non-deleted allocations), in the order of technology_tracks, then the
+   * tracks that only the LMS has. `usable` is the state in technology_tracks; false for an LMS track (the service asks
+   * the track list in force).
+   */
   async technologiesOf(centreIds: string[], manager?: EntityManager): Promise<Map<string, CentreTechnologyRef[]>> {
     const out = new Map<string, CentreTechnologyRef[]>(centreIds.map((id) => [id, []]));
     if (!centreIds.length) return out;
     const rows: { centreId: string; code: string; name: string; usable: boolean }[] = await (manager ?? AppDataSource.manager).query(
-      `SELECT ct."centreId", tt."code", tt."name", (${usableTrackSql('tt')}) AS "usable"
-       FROM "edp_centre_technologies" ct JOIN "technology_tracks" tt ON tt."id" = ct."technologyTrackId"
+      `SELECT ct."centreId", coalesce(tt."code", ct."lmsTrackCode") AS "code", coalesce(tt."name", ct."lmsTrackName") AS "name",
+              coalesce(${usableTrackSql('tt')}, false) AS "usable"
+       FROM "edp_centre_technologies" ct LEFT JOIN "technology_tracks" tt ON tt."id" = ct."technologyTrackId"
        WHERE ct."isDelete" = false AND ct."centreId" = ANY($1::uuid[])
-       ORDER BY tt."sortOrder" ASC, tt."code" ASC`,
+       ORDER BY tt."sortOrder" ASC NULLS LAST, "code" ASC`,
       [centreIds],
     );
     for (const r of rows) out.get(r.centreId)?.push({ code: r.code, name: r.name, usable: r.usable });
@@ -106,7 +111,8 @@ export class CentreRepository extends BaseRepository<Centre> {
   /* Non-deleted allocation rows of a centre, with the track code of each. */
   allocations(centreId: string, manager: EntityManager): Promise<(CentreTechnology & { code: string })[]> {
     return manager.query(
-      `SELECT ct.*, tt."code" FROM "edp_centre_technologies" ct JOIN "technology_tracks" tt ON tt."id" = ct."technologyTrackId"
+      `SELECT ct.*, coalesce(tt."code", ct."lmsTrackCode") AS "code"
+       FROM "edp_centre_technologies" ct LEFT JOIN "technology_tracks" tt ON tt."id" = ct."technologyTrackId"
        WHERE ct."centreId" = $1 AND ct."isDelete" = false`,
       [centreId],
     );

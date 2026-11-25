@@ -2,11 +2,13 @@ import { env } from '../../config/env.config';
 import { HTTP_STATUS, type HttpStatus } from '../../constants/api-response.constants';
 import { AppError, type ErrorDetail } from '../../shared/errors/app-error';
 import type { PaginationMeta } from '../../utils/api-response';
-import { LMS_READS_DISABLED, LMS_TENANT_READS } from './lms-reads.constants';
+import { LMS_FULL_PAGE_SIZE, LMS_FULL_PAGES_MAX, LMS_READS_DISABLED, LMS_TENANT_READS } from './lms-reads.constants';
 import {
   mapAttendance,
   mapBatch,
   mapCentre,
+  mapCourses,
+  mapCurriculum,
   mapDistrict,
   mapLiveSessions,
   mapSession,
@@ -18,6 +20,8 @@ import {
   type LmsAttendance,
   type LmsBatch,
   type LmsCentre,
+  type LmsCourse,
+  type LmsCurriculum,
   type LmsDistrict,
   type LmsLiveSessions,
   type LmsSession,
@@ -25,7 +29,7 @@ import {
   type LmsTrainer,
   type LmsTrack,
 } from './lms-reads.mappers';
-import type { LmsAttendanceQuery, LmsListQuery, LmsLiveSessionsQuery, LmsSummaryQuery } from './lms-reads.validation';
+import type { LmsAttendanceQuery, LmsCoursesQuery, LmsListQuery, LmsLiveSessionsQuery, LmsSummaryQuery } from './lms-reads.validation';
 import { createTenantReadClient, LmsReadError, type LmsQuery, type TenantRead, type TenantReadClient } from './tenant-read-client';
 
 /*
@@ -89,6 +93,8 @@ export function toAppError(err: LmsReadError): AppError {
 
 export class LmsReadsService {
   private current?: { key: string; client: TenantReadClient };
+  private identity?: string;
+  private generation = 0;
 
   constructor(
     private readonly settings: () => LmsReadsSettings = settingsFromEnv,
@@ -103,6 +109,22 @@ export class LmsReadsService {
   /* Drops every cached LMS answer. */
   clearCache(): void {
     this.current?.client.clear();
+    this.generation++;
+  }
+
+  /*
+   * Changes when the cached answers were dropped or the settings changed: a value derived from an answer (the track
+   * list) is stale then.
+   */
+  cacheVersion(): number {
+    const s = this.settings();
+    /* In-memory identity of the configuration; never logged or returned. */
+    const identity = JSON.stringify([s.enabled, s.baseUrl, s.apiKey, s.timeoutMs, s.cacheSeconds]);
+    if (identity !== this.identity) {
+      this.identity = identity;
+      this.generation++;
+    }
+    return this.generation;
   }
 
   private client(): TenantReadClient {
@@ -163,6 +185,38 @@ export class LmsReadsService {
 
   tracks(q: LmsListQuery): Promise<LmsReadResult<LmsTrack[]>> {
     return this.list(LMS_TENANT_READS.tracks.path, q, mapTrack);
+  }
+
+  /*
+   * Every track of the tenant's entities, for the track list (src/modules/lms-tracks). Bounded: more than
+   * LMS_FULL_PAGE_SIZE × LMS_FULL_PAGES_MAX tracks is refused rather than answered in part. `fetchedAt` is the newest
+   * page's, so it changes whenever any page was read again.
+   */
+  async allTracks(): Promise<{ rows: LmsTrack[]; fetchedAt: Date }> {
+    const rows: LmsTrack[] = [];
+    let fetchedAt = new Date(0);
+    for (let page = 1; page <= LMS_FULL_PAGES_MAX; page++) {
+      const r = await this.list(LMS_TENANT_READS.tracks.path, { page, limit: LMS_FULL_PAGE_SIZE }, mapTrack);
+      rows.push(...r.data);
+      if (r.fetchedAt > fetchedAt) fetchedAt = r.fetchedAt;
+      if (page >= (r.meta?.totalPages ?? 1)) return { rows, fetchedAt };
+    }
+    throw new AppError(HTTP_STATUS.SERVICE_UNAVAILABLE, 'The LMS has more tracks than the Panel reads', 'LMS_BAD_ANSWER');
+  }
+
+  /* Dynamic LMS: the published courses of the tenant's entities (the course part of API-100). */
+  courses(q: LmsCoursesQuery): Promise<LmsReadResult<LmsCourse[]>> {
+    return this.read(LMS_TENANT_READS.courses.path, { page: q.page, page_size: q.limit }, (raw) => {
+      const { items, ...page } = mapCourses(raw);
+      return { data: items, meta: toMeta(page) };
+    });
+  }
+
+  /* Dynamic LMS: the newest published version of a course. */
+  curriculum(courseCode: string): Promise<LmsReadResult<LmsCurriculum>> {
+    return this.read(`${LMS_TENANT_READS.curriculum.path}/${encodeURIComponent(courseCode)}/curriculum`, {}, (raw) => ({
+      data: mapCurriculum(raw, courseCode),
+    }));
   }
 
   districts(q: LmsListQuery): Promise<LmsReadResult<LmsDistrict[]>> {

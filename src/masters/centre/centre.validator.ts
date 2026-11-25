@@ -12,6 +12,7 @@ import {
   uuid,
 } from '../../shared/validation/common.validation';
 import { listQueryAscSchema } from '../../shared/utils/pagination';
+import { LMS_TRACK_CODE_RE } from '../../modules/lms-tracks';
 
 /* Same code and name rules as the College Master; the same shape is a CHECK constraint on the table. */
 const centreCode = masterCode(20, { hyphen: true });
@@ -23,16 +24,15 @@ const contactPerson = optionalText(120).refine(
   "Contact person may contain only letters, spaces and . ' -",
 );
 
-/* The Technology / 3rd module selections (track codes T01–T12) offered at the centre; the service checks each one is active. */
+/*
+ * A track code (the LMS's code shape, which T01–T12 have too). Whether the track is on offer is the service's check; a
+ * code already allocated stays valid, so a centre can be saved after a track was withdrawn or the LMS list went off.
+ */
+const trackCode = z.string().trim().toUpperCase().regex(LMS_TRACK_CODE_RE, 'Unknown technology');
+
+/* The Technology / 3rd module selections (track codes) offered at the centre. */
 const technologyCodes = z
-  .array(
-    z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^T\d{2}$/, 'Unknown technology'),
-    { invalid_type_error: 'Technologies must be a list' },
-  )
+  .array(trackCode, { invalid_type_error: 'Technologies must be a list' })
   .max(50, 'At most 50 technologies')
   .refine((a) => new Set(a).size === a.length, 'Each technology may be listed only once');
 
@@ -40,12 +40,7 @@ export const listCentresSchema = {
   query: listQueryAscSchema(['name', 'code', 'districtName', 'createdAt', 'updatedAt'] as const).extend({
     stateId: uuid.optional(),
     districtId: uuid.optional(),
-    technologyCode: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^T\d{2}$/, 'Unknown technology')
-      .optional(),
+    technologyCode: trackCode.optional(),
   }),
 };
 

@@ -1,5 +1,6 @@
 import { Column, Entity, Index } from 'typeorm';
 import { AppBaseEntity } from '../../../database/base.entity';
+import { TRACK_CODE_MAX } from '../../lms-tracks';
 
 /*
  * Student master register (A-18). Rows come from import finalisation (source IMPORT, approved) or from the public
@@ -38,7 +39,7 @@ export class Student extends AppBaseEntity {
   @Column({ type: 'varchar', length: 80 }) caste!: string;
   @Column({ type: 'varchar', length: 10, name: 'centreCode', nullable: true }) centreCode!: string | null;
   /* Null = track to be confirmed (source option not an approved track). */
-  @Column({ type: 'varchar', length: 4, name: 'trackCode', nullable: true }) trackCode!: string | null;
+  @Column({ type: 'varchar', length: TRACK_CODE_MAX, name: 'trackCode', nullable: true }) trackCode!: string | null;
   @Column({ type: 'varchar', length: 120, name: 'trackSourceValue' }) trackSourceValue!: string;
   @Column({ type: 'varchar', length: 150, name: 'educationQualification' }) educationQualification!: string;
   @Column({ type: 'varchar', length: 30, name: 'externalStatus' }) externalStatus!: string;

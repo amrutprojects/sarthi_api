@@ -21,6 +21,10 @@ export interface FakeLmsReads {
   attendanceItems: Partial<Record<string, unknown[]>>;
   /* M3: batch list override (wire rows); default [FAKE_DATA.batch]. */
   batchItems?: unknown[];
+  /* Dynamic LMS: track list override (wire rows); default [FAKE_DATA.track]. */
+  trackItems?: unknown[];
+  /* Dynamic LMS: the curriculum switch of the LMS; off = 404, as lms-api answers. */
+  curriculumOn: boolean;
   close(): Promise<void>;
 }
 
@@ -133,9 +137,33 @@ export const FAKE_DATA = {
   },
 };
 
+/* A synthetic curriculum in the wire shape of lms-api (titles per language, and one plain). */
+export const FAKE_CURRICULUM = {
+  entity_code: 'SBX-08',
+  course_code: 'SYN-COURSE',
+  title: { en: 'Synthetic Course', mr: 'कृत्रिम अभ्यासक्रम' },
+  languages: ['en', 'mr'],
+  version_no: 4,
+  published_at: '2026-11-20T00:00:00Z',
+  modules: [
+    {
+      module_no: 1,
+      track_code: null,
+      title: { en: 'Foundation' },
+      mandatory: true,
+      hours: { core: 60, training_min: 10, training_max: 20 },
+      units: [{ code: 'U-1', title: { en: 'First unit' }, lessons: [{ title: 'Welcome', type: 'VIDEO', required: true }] }],
+      training: [{ code: 'OJT-1', title: { en: 'Shop visit' }, kind: 'ON_THE_JOB', hours_min: 5, hours_max: null }],
+      assessments: [{ title: { en: 'Unit test' }, type: 'FORMAL' }],
+      gates: [{ no: 1, title: { en: 'Ready' } }],
+    },
+    { module_no: 7, track_code: 'T-NEW' },
+  ],
+};
+
 export async function startFakeLmsReads(): Promise<FakeLmsReads> {
   const app = express();
-  const state: FakeLmsReads = { url: '', calls: [], mode: 'ok', attendanceItems: {}, close: async () => undefined };
+  const state: FakeLmsReads = { url: '', calls: [], mode: 'ok', attendanceItems: {}, curriculumOn: true, close: async () => undefined };
 
   app.use('/tenant/v1', (req: Request, res: Response, next) => {
     state.calls.push({ path: req.path, query: { ...req.query }, apiKey: req.header('x-api-key') });
@@ -165,7 +193,34 @@ export async function startFakeLmsReads(): Promise<FakeLmsReads> {
     res.json(FAKE_DATA.summary);
   });
   r.get('/centres', (req, res) => res.json(page([FAKE_DATA.centre], req)));
-  r.get('/tracks', (req, res) => res.json(page([FAKE_DATA.track], req)));
+  r.get('/tracks', (req, res) => res.json(page(state.trackItems ?? [FAKE_DATA.track], req)));
+  r.get('/catalogue', (req, res) =>
+    res.json({
+      entities: [{ lms_entity_id: '55555555-5555-4555-8555-555555555555', entity_code: 'SBX-08', name: 'Sandbox entity' }],
+      courses: [
+        {
+          lms_course_id: '66666666-6666-4666-8666-666666666666',
+          course_code: 'SYN-COURSE',
+          lms_entity_id: '55555555-5555-4555-8555-555555555555',
+          status: 'PUBLISHED',
+        },
+      ],
+      batches: [],
+      trainers: [{ trainer_code: 'TR-1', display_name: 'Synthetic Trainer' }],
+      page: Number(req.query.page ?? 1),
+      page_size: Number(req.query.page_size ?? 50),
+      courses_total: 1,
+      batches_total: 0,
+      as_of: '2026-11-25T07:00:00.000Z',
+    }),
+  );
+  r.get('/courses/:code/curriculum', (req, res) => {
+    if (!state.curriculumOn || req.params.code !== FAKE_CURRICULUM.course_code) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found', request_id: 'fake-rq-404' } });
+      return;
+    }
+    res.json(FAKE_CURRICULUM);
+  });
   r.get('/districts', (req, res) => res.json(page([FAKE_DATA.district], req)));
   r.get('/batches', (req, res) => res.json(page(state.batchItems ?? [FAKE_DATA.batch], req)));
   r.get('/sessions', (req, res) => res.json(page([FAKE_DATA.session], req)));

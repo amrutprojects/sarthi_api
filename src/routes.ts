@@ -45,8 +45,13 @@ import {
   publicLiveDashboardRouter,
 } from './cms';
 import { lmsRouter } from './lms';
+import { lmsReadsService } from './modules/lms-reads';
+import { trackListService } from './modules/lms-tracks';
 import { apiKeyRouter } from './modules/api-keys/api-key.routes';
 import { lmsIntegrationStudentRouter, lmsReviewRouter } from './modules/students/lms-integration/lms-integration.routes';
+
+/* The track list follows the LMS through the lms-reads client (only while DYNAMIC_MODULES_ENABLED is on). */
+trackListService.connect({ version: () => lmsReadsService.cacheVersion(), read: () => lmsReadsService.allTracks() });
 
 /* All routes are mounted under /api/v1 by app.ts. New modules register their router here. */
 export const apiRouter = Router();

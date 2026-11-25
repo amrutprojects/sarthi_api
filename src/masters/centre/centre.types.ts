@@ -6,11 +6,11 @@ export type CentreSortField = 'name' | 'code' | 'districtName' | 'createdAt' | '
 export interface CentreListQuery extends ListQuery<CentreSortField> {
   stateId?: string;
   districtId?: string;
-  /* Centres offering this technology (track code, T01–T12). */
+  /* Centres offering this technology (track code). */
   technologyCode?: string;
 }
 
-/* An allocated Technology / 3rd module selection. usable = the track is active and not deleted (students may choose it). */
+/* An allocated Technology / 3rd module selection. usable = the track is on offer (students may choose it). */
 export interface CentreTechnologyRef {
   code: string;
   name: string;
@@ -56,7 +56,7 @@ export interface CreateCentreInput {
   contactPerson?: string | null;
   contactNumber?: string | null;
   email?: string | null;
-  /* Track codes (T01–T12); on update, when sent, replaces the allocation. */
+  /* Track codes; on update, when sent, replaces the allocation. */
   technologyCodes?: string[];
   isActive?: boolean;
 }

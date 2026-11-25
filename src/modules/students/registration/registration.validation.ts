@@ -72,7 +72,7 @@ export const registrationBody = z
     religion: text('Religion', 60).refine((v) => RELIGIONS.includes(v.normalize('NFC')), 'Religion is not in the reference list'),
     caste_id: masterId('Caste'),
     region_id: masterId('Region (course centre)'),
-    technology: text('Technology', 120).describe('Track code (T01–T12) or track name'),
+    technology: text('Technology', 120).describe('Track code (e.g. T03) or track name'),
     education_id: masterId('Education'),
     documents: z
       .array(z.object({ document_type_id: masterId('Document type') }).strict(), { invalid_type_error: 'Documents must be a list' })

@@ -397,7 +397,7 @@ documentEndpoint({
 
 /* The form's Technology dropdown, the Taluka master feed, and the Center Master of the tracking panel (same centres as /cms/centres). */
 const Option = z.object({ id: z.string().uuid(), name: z.string(), code: z.string().nullable() });
-const TechnologyOption = z.object({ code: z.string().describe('Track code, T01–T12'), name: z.string() });
+const TechnologyOption = z.object({ code: z.string().describe('Track code, e.g. T03'), name: z.string() });
 const Centre = z.object({
   id: z.string().uuid(),
   name: z.string(),
@@ -453,7 +453,7 @@ documentEndpoint({
   method: 'get',
   path: '/edp/manage/technology-options',
   tag: manageTag,
-  summary: 'Technologies (T01–T12) a centre may be allocated: active tracks',
+  summary: 'Technologies a centre may be allocated: the tracks on offer',
   description: adminAuth,
   permission: null,
   response: envelope(z.array(TechnologyOption)),

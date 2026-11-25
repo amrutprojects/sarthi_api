@@ -9,6 +9,7 @@ import { ImportBatch, type ImportBatchCounts } from './import-batch.entity';
 import { ImportRow, type StoredIssue } from './import-row.entity';
 import { Student } from '../register/student.entity';
 import type { AuthUser } from '../../auth';
+import { trackListService } from '../../lms-tracks';
 import { AppError } from '../../../shared/errors/app-error';
 import { AUDIT_ACTIONS } from '../../../shared/constants/app.constants';
 import { maskAadhaar, maskEmail, maskMobile } from '../aadhaar';
@@ -215,8 +216,8 @@ export class ImportService {
 
   /* A-14 + A-15: validate every row and detect duplicates, in the file and against the register. One failing row never blocks others. */
   private async validate(batch: ImportBatch, parsed: Pick<ParsedFile, 'rows' | 'extras' | 'mapping'>) {
-    /* Masters and geography are loaded once per batch; validateRow matches against them in memory. */
-    const [masters, geography] = await Promise.all([mastersService.loadLookup(), loadGeographyLookup()]);
+    /* Masters, geography and the track list are loaded once per batch; validateRow matches against them in memory. */
+    const [masters, geography, tracks] = await Promise.all([mastersService.loadLookup(), loadGeographyLookup(), trackListService.load()]);
     const results = parsed.rows.map((raw, i) => {
       const extra = parsed.extras[i];
       return {
@@ -224,7 +225,7 @@ export class ImportService {
         raw,
         checksum: checksumOf(raw, extra),
         legacyChecksum: legacyRowChecksum(raw),
-        ...validateRow(raw, masters, { geography, extra, mapping: parsed.mapping }),
+        ...validateRow(raw, masters, { geography, tracks, extra, mapping: parsed.mapping }),
       };
     });
 

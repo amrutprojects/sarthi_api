@@ -9,6 +9,7 @@ import { logger } from '../../../observability/logger';
 import { AppError } from '../../../shared/errors/app-error';
 import { buildMeta, likePattern, toSkipTake, type Paginated } from '../../../shared/utils/pagination';
 import { auditService } from '../../audit';
+import { trackListService } from '../../lms-tracks';
 import { mastersService, type MasterLookup } from '../../masters';
 import { documentStorage } from '../documents/document-storage';
 import { detectFileType, detectVideoType, documentFileRule, extensionMatches, isVideoDocumentType } from '../documents/file-type';
@@ -173,10 +174,10 @@ export const registrationAdminService = {
         details: { codes: items.map((s) => s.code), fields: ['email', 'mobile', 'aadhaar'] },
       });
     }
-    const names = await centreNames(items.map((s) => s.centreCode));
+    const [names, tracks] = await Promise.all([centreNames(items.map((s) => s.centreCode)), trackListService.load()]);
     return {
       items: items.map((s) => ({
-        ...publicStudent(s, false, names),
+        ...publicStudent(s, { names, tracks }),
         source: s.source,
         isActive: s.isActive,
         registrationNumber: s.registrationNumber,
@@ -241,7 +242,7 @@ export const registrationAdminService = {
         },
       });
     }
-    const base = publicStudent(s, true, await centreNames([s.centreCode])) as ReturnType<typeof publicStudent> & { documents: DocumentRow[] };
+    const base = publicStudent(s, { detail: true, names: await centreNames([s.centreCode]), tracks: await trackListService.load() }) as ReturnType<typeof publicStudent> & { documents: DocumentRow[] };
     return {
       ...base,
       documents: await withMasterDocuments(base.documents, s, files),
@@ -273,7 +274,7 @@ export const registrationAdminService = {
   async update(req: Request, id: string, body: EditRegistrationBody) {
     const s = await AppDataSource.getRepository(Student).findOne({ where: { id, isDelete: false } });
     if (!s) throw AppError.notFound(MESSAGES.notFound('Student'));
-    const masters = await mastersService.loadLookup();
+    const [masters, tracks] = await Promise.all([mastersService.loadLookup(), trackListService.load()]);
     const { region_id, caste_id, education_id, ...rest } = body;
     const refs = resolveMasters(masters, { region_id, caste_id, education_id }, []);
     const raw: Record<string, string> = {
@@ -283,7 +284,8 @@ export const registrationAdminService = {
       education_qualification: refs.education?.name ?? '',
       declaration_accepted: s.declarationAccepted ? 'Yes' : '',
     };
-    const { fields, issues } = validateCandidate(raw, masters);
+    /* The student's own track stays valid after it was withdrawn: an edit of something else must not be refused for it. */
+    const { fields, issues } = validateCandidate(raw, masters, tracks.including(s.trackCode));
     const errors = [
       ...refs.errors,
       ...issues.filter((i) => !(i.field in REGISTRATION_MASTER_FIELDS)).map((i) => ({ field: `body.${i.field}`, message: i.message })),

@@ -174,6 +174,14 @@ const schema = z.object({
   LMS_READS_CACHE_SECONDS: z.coerce.number().int().min(0).max(600).default(30),
 
   /*
+   * Dynamic LMS (wave 9; docs/lms/lms-masters.md, "Dynamic LMS switch"): the LMS is the only source of the curriculum and of the track
+   * list. Off (default): today's behaviour. On: the Course, Module and Track Variant masters refuse every write, the
+   * panel hides them and shows the LMS's curriculum, and the track list comes from the LMS (needs LMS_READS_ENABLED;
+   * without it the built-in list is used). The same name as the switch of lms-api.
+   */
+  DYNAMIC_MODULES_ENABLED: bool,
+
+  /*
    * EDP portal (edp.sumago.ai). EDP_JWT_SECRET signs the portal's and its tracking panel's tokens; unset = a key derived
    * from JWT_SECRET. Either way it differs from JWT_SECRET, so portal tokens are never accepted by the admin API.
    */

@@ -185,7 +185,9 @@ const StudentSummaryDto = registry.register(
     byCentre: z
       .array(z.object({ code: z.string(), name: z.string(), ...Buckets }))
       .describe('Every active region (district), zeros included, ordered by name'),
-    byTrack: z.array(z.object({ code: z.string().nullable().describe('T01–T12; null = to be confirmed'), name: z.string(), ...Buckets })),
+    byTrack: z.array(
+      z.object({ code: z.string().nullable().describe('Track code; null = to be confirmed'), name: z.string(), ...Buckets }),
+    ),
     byCaste: z.array(MasterCount).describe('Applications per caste, highest first'),
     byEducation: z.array(MasterCount).describe('Applications per education, highest first'),
     byMonth: z
@@ -544,6 +546,21 @@ documentEndpoint({
   permission: 'registrations.view',
   request: { query: listRegistrationsSchema.query },
   response: pagedEnvelope(RegistrationDto),
+});
+documentEndpoint({
+  method: 'get',
+  path: '/student-registrations/tracks',
+  tag: regTag,
+  summary: 'The tracks a registration may choose',
+  description:
+    'The LMS tracks on offer while DYNAMIC_MODULES_ENABLED is on and the LMS answers (`source: lms`), else the built-in list (`source: fixed`). The same list validates the import and every registration.',
+  permission: ['registrations.view', 'registrations.create', 'registrations.update'],
+  response: envelope(
+    z.object({
+      source: z.enum(['fixed', 'lms']),
+      tracks: z.array(z.object({ code: z.string(), name: z.string(), nameMr: z.string().nullable() })),
+    }),
+  ),
 });
 documentEndpoint({
   method: 'get',

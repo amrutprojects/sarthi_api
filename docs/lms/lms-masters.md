@@ -24,6 +24,34 @@ writes them, so there is no copy, sync job or "synchronise now" action. Splittin
 replacing the reference reads with the INT-005 client. Module boundaries are enforced by
 `scripts/check-boundaries.mjs`.
 
+## Dynamic LMS switch (`DYNAMIC_MODULES_ENABLED`, default off)
+
+The Course, Module and Track Variant masters (6 to 8) are a copy the LMS never reads. With the switch on, the LMS is the
+only place a curriculum is changed:
+
+| | Off (default) | On |
+|---|---|---|
+| Writes under `/lms/courses`, `/lms/course-modules`, `/lms/track-variants` | as before | refused: `409 LMS_CURRICULUM_READ_ONLY` (`src/lms/curriculum-read-only.ts`, mounted on the three routers, so later write routes are covered) |
+| Reads of the three masters; all tables | as before | as before: nothing is deleted or changed |
+| Panel (`GET /auth/me` `features.dynamicModules`) | the three menus | the three menus are hidden; "LMS Curriculum" shows the LMS's published courses, read only (`/lms-reads/courses`, `/lms-reads/courses/:courseCode/curriculum`) |
+| Track list of import, registration, EDP portal, centre allotment, templates, filters and reports | the built-in T01–T12 (`src/modules/lms-tracks`), centre allotment from `technology_tracks` | the LMS's tracks (`GET /tenant/v1/tracks`) |
+
+Nothing else in this API writes to the three masters: no seed, import, registration, sync or report (checked 25 Nov 2026).
+An entity that has courses here cannot be deleted while the switch is on, because its courses cannot be deleted first.
+
+**Track list** (`trackListService.load()`): needs `LMS_READS_ENABLED`; the key scope is `stats.read`. Cached for
+`LMS_READS_CACHE_SECONDS`; dropped earlier when "Show live LMS data" is switched on or the link settings change. LMS
+unusable (unreachable, refused, reads off, no active track): the last list this process read, else the built-in list; the
+next try is made after 30 seconds in the background. A code two LMS entities share is one track, on offer when either
+offers it. A withdrawn track cannot be chosen any more, but keeps its name on students and centres that have it, and a
+student who has it can still be edited. A source portal's label follows a track's name, not its code.
+
+Migration `1798900000000-LmsTrackCodes` widens `students.trackCode` to 20 and lets a centre allocation name a track that only
+the LMS has; `technology_tracks` is not changed. Its `down()` refuses while such a code is in use.
+
+The LMS checks `technology` of a pushed student against its own value list (`technology_track_map`): a new track must be
+added there too, else the LMS flags the student `REF_UNKNOWN:technology`.
+
 ## Data model (migrations)
 
 | Migration | Tables |

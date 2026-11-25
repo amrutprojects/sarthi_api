@@ -1,7 +1,15 @@
 import { z } from 'zod';
 import { documentEndpoint, envelope, pagedEnvelope, registry } from '../../shared/openapi/registry';
 import { LIVE_DATA_SETTING_PERMISSIONS as S, LMS_READ_ANY, LMS_READ_PERMISSIONS as P } from './lms-reads.constants';
-import { liveDataBody, lmsAttendanceQuery, lmsListQuery, lmsLiveSessionsQuery, lmsSummaryQuery } from './lms-reads.validation';
+import {
+  liveDataBody,
+  lmsAttendanceQuery,
+  lmsCourseParams,
+  lmsCoursesQuery,
+  lmsListQuery,
+  lmsLiveSessionsQuery,
+  lmsSummaryQuery,
+} from './lms-reads.validation';
 
 const tag = 'LMS reads';
 const ts = z.string().nullable().describe('ISO 8601 instant from the LMS');
@@ -94,6 +102,56 @@ export const LmsTrackDto = registry.register(
     status: z.string(),
     isActive: z.boolean(),
     updatedAt: ts,
+  }),
+);
+export const LmsCourseDto = registry.register(
+  'LmsCourse',
+  z.object({ code: z.string(), entityCode: z.string().nullable(), status: z.string() }),
+);
+const LmsTextDto = registry.register(
+  'LmsText',
+  z.object({
+    text: z.string().describe('The English text, else the first'),
+    languages: z.record(z.string()).describe('Text per language code; empty when the LMS sends plain text'),
+  }),
+);
+const text = LmsTextDto.nullable();
+export const LmsCurriculumDto = registry.register(
+  'LmsCurriculum',
+  z.object({
+    courseCode: z.string(),
+    entityCode: z.string().nullable(),
+    title: text,
+    languages: z.array(z.string()),
+    versionNo: z.number().int().nullable(),
+    publishedAt: ts,
+    modules: z.array(
+      z.object({
+        moduleNo: z.number().int().nullable(),
+        trackCode: z.string().nullable(),
+        title: text,
+        mandatory: z.boolean().nullable(),
+        hours: z.object({ core: z.number().nullable(), trainingMin: z.number().nullable(), trainingMax: z.number().nullable() }),
+        units: z.array(
+          z.object({
+            code: z.string().nullable(),
+            title: text,
+            lessons: z.array(z.object({ title: text, type: z.string().nullable(), required: z.boolean().nullable() })),
+          }),
+        ),
+        training: z.array(
+          z.object({
+            code: z.string().nullable(),
+            title: text,
+            kind: z.string().nullable(),
+            hoursMin: z.number().nullable(),
+            hoursMax: z.number().nullable(),
+          }),
+        ),
+        assessments: z.array(z.object({ title: text, type: z.string().nullable() })),
+        gates: z.array(z.object({ no: z.number().int().nullable(), title: text })),
+      }),
+    ),
   }),
 );
 export const LmsDistrictDto = registry.register(
@@ -310,6 +368,32 @@ for (const d of data)
     response: d.response,
     errors: [404, 503],
   });
+
+const DYNAMIC = '404 `DYNAMIC_MODULES_DISABLED` while DYNAMIC_MODULES_ENABLED is off.';
+documentEndpoint({
+  method: 'get',
+  path: '/lms-reads/courses',
+  tag,
+  summary: 'Published LMS courses (dynamic LMS)',
+  description: `Source: the courses of \`GET /tenant/v1/catalogue\` (scope catalogue.read). ${DYNAMIC} ${SOURCE}`,
+  permission: [...P.curriculum],
+  request: { query: lmsCoursesQuery },
+  response: livePagedEnvelope(LmsCourseDto),
+  errors: [404, 503],
+});
+documentEndpoint({
+  method: 'get',
+  path: '/lms-reads/courses/:courseCode/curriculum',
+  tag,
+  summary: 'The newest published version of an LMS course (dynamic LMS)',
+  description:
+    'Source: `GET /tenant/v1/courses/{course_code}/curriculum` (scope catalogue.read). Read only; every part a module does not have is empty. ' +
+    `404 \`LMS_NOT_FOUND\` when the LMS has no published version of the course for the tenant, or its switch is off. ${DYNAMIC} ${SOURCE}`,
+  permission: [...P.curriculum],
+  request: { params: lmsCourseParams },
+  response: liveEnvelope(LmsCurriculumDto),
+  errors: [404, 503],
+});
 
 documentEndpoint({
   method: 'get',

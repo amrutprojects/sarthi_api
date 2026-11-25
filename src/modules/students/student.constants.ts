@@ -4,26 +4,6 @@
  * Values marked "To Be Confirmed" in the specification are configurable here, not hard rules.
  */
 
-/* The twelve approved Module 3 technology tracks, with the external form's labels as aliases (Table 79). */
-export const TRACKS: { code: string; name: string; aliases: string[] }[] = [
-  { code: 'T01', name: 'Data Analytics & Business Intelligence', aliases: ['Data Analytics & Business Intelligence'] },
-  { code: 'T02', name: 'Graphic Design & Digital Branding', aliases: ['Graphic Design & Digital Branding'] },
-  { code: 'T03', name: 'Web Design & Development', aliases: ['Web Design & Development'] },
-  { code: 'T04', name: 'Application Development', aliases: ['Application Development'] },
-  { code: 'T05', name: 'IT Infrastructure & Smart Technologies', aliases: ['IT Infrastructure & Smart Technologies'] },
-  { code: 'T06', name: 'Retail & E-Commerce Management', aliases: ['Retail & E-Commerce Management'] },
-  { code: 'T07', name: 'Cyber Security', aliases: ['Cyber Security'] },
-  { code: 'T08', name: 'AI/ML Engineer', aliases: ['AI/ML Engineer', 'AI-ML Engineer'] },
-  { code: 'T09', name: 'Data Scientist', aliases: ['Data Scientist'] },
-  {
-    code: 'T10',
-    name: 'Social Media Marketing / Digital Marketing',
-    aliases: ['Social Media Marketing / Digital Marketing', 'Social Media & Digital Marketing'],
-  },
-  { code: 'T11', name: 'Blockchain', aliases: ['Blockchain'] },
-  { code: 'T12', name: 'Office Process Automation (OPA)', aliases: ['Office Process Automation (OPA)', 'Office Process Automation'] },
-];
-
 /* External form options that are not approved tracks (raise TRACK_NOT_OFFERED). */
 export const TRACKS_NOT_OFFERED = ['Accounting & Financial Management', 'Banking, Financial Services & Insurance'];
 

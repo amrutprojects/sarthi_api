@@ -41,6 +41,13 @@ registrationRouter.get(
   validateRequest(listRegistrationsSchema),
   registrationAdminController.list,
 );
+/* The track dropdown of the registration form. Registered before '/:id' so 'tracks' is never read as an id. */
+registrationRouter.get(
+  '/tracks',
+  authenticate,
+  authorizePermission(['registrations.view', 'registrations.create', 'registrations.update'], { any: true }),
+  registrationAdminController.tracks,
+);
 registrationRouter.post(
   '/admin',
   authenticate,

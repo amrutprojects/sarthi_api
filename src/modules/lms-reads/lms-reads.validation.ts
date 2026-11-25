@@ -27,6 +27,10 @@ export const lmsListQuery = z.object({
   entityCode: code.optional(),
 });
 
+/* Courses and curriculum (dynamic LMS). */
+export const lmsCoursesQuery = lmsListQuery.pick({ page: true, limit: true });
+export const lmsCourseParams = z.object({ courseCode: code });
+
 export const lmsLiveSessionsQuery = z.object({
   /* The IST civil date; the LMS uses today when absent. */
   date: isoDate.optional(),
@@ -47,6 +51,8 @@ export const lmsAttendanceQuery = z
 
 export type LmsSummaryQuery = z.infer<typeof lmsSummaryQuery>;
 export type LmsListQuery = z.infer<typeof lmsListQuery>;
+export type LmsCoursesQuery = z.infer<typeof lmsCoursesQuery>;
+export type LmsCourseParams = z.infer<typeof lmsCourseParams>;
 export type LmsLiveSessionsQuery = z.infer<typeof lmsLiveSessionsQuery>;
 export type LmsAttendanceQuery = z.infer<typeof lmsAttendanceQuery>;
 

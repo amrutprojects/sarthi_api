@@ -3,6 +3,7 @@ import { In, type EntityManager, type EntityTarget, type FindOptionsWhere } from
 import { AppDataSource } from '../../config/database.config';
 import { AUDIT_ACTIONS } from '../../shared/constants/app.constants';
 import { auditService } from '../../modules/audit';
+import { trackListService, type TrackList } from '../../modules/lms-tracks';
 import type { AppBaseEntity } from '../../database/base.entity';
 import { AppError } from '../../shared/errors/app-error';
 import type { Paginated } from '../../shared/utils/pagination';
@@ -70,14 +71,27 @@ const actorUser = (actor?: CentreActor) => (actor?.edpAdminId ? { actorUserId: n
  * The College Master's rules: district (and the optional taluka of that district) re-checked on the server, the
  * state only cross-checks the district, name unique within the district, code unique overall.
  *
- * Each centre offers Technology / 3rd module selections (technology_tracks, T01–T12) through edp_centre_technologies.
+ * Each centre offers Technology / 3rd module selections through edp_centre_technologies. Which tracks are on offer says
+ * the track list in force: technology_tracks, or the LMS's list while DYNAMIC_MODULES_ENABLED is on and the LMS answers.
  * A technology added to a centre must be active; one deactivated later may stay allocated (shown as not usable, and
  * students cannot choose it) until it is removed. The EDP portal re-checks a student's centre and technology against
  * these rows on every step completion and on submission.
  */
 export class CentreService {
+  /* The allocated technologies of each centre, with the name and the state of the track list in force. */
+  private async technologiesOf(centreIds: string[], m?: EntityManager): Promise<Map<string, CentreTechnologyRef[]>> {
+    const [allocated, tracks] = await Promise.all([centreRepository.technologiesOf(centreIds, m), trackListService.load()]);
+    if (tracks.source === 'fixed') return allocated;
+    return new Map(
+      [...allocated].map(([centreId, list]) => [
+        centreId,
+        list.map((t) => ({ code: t.code, name: tracks.nameOf(t.code) ?? t.name, usable: tracks.isOffered(t.code) })),
+      ]),
+    );
+  }
+
   private async withTechnologies(centres: Centre[], m?: EntityManager): Promise<PublicCentreDetail[]> {
-    const technologies = await centreRepository.technologiesOf(
+    const technologies = await this.technologiesOf(
       centres.map((c) => c.id),
       m,
     );
@@ -109,8 +123,10 @@ export class CentreService {
   }
 
   /* The technologies an allocation may add (what the centre form's checklist offers). */
-  technologyOptions(): Promise<{ code: string; name: string }[]> {
-    return centreRepository.allocatableTechnologies();
+  async technologyOptions(): Promise<{ code: string; name: string }[]> {
+    const tracks = await trackListService.load();
+    if (tracks.source === 'fixed') return centreRepository.allocatableTechnologies();
+    return tracks.options.map(({ code, name }) => ({ code, name }));
   }
 
   /*
@@ -120,7 +136,7 @@ export class CentreService {
   async studentTechnologies(centreId: string): Promise<{ code: string; name: string }[] | null> {
     const centre = await centreRepository.findOne({ id: centreId, isActive: true });
     if (!centre) return null;
-    const technologies = (await centreRepository.technologiesOf([centreId])).get(centreId) ?? [];
+    const technologies = (await this.technologiesOf([centreId])).get(centreId) ?? [];
     return technologies.filter((t) => t.usable).map(({ code, name }) => ({ code, name }));
   }
 
@@ -166,24 +182,38 @@ export class CentreService {
   }
 
   /*
-   * Makes the centre's allocation exactly `codes` (track codes). Added technologies must be active (read FOR SHARE, so
-   * a concurrent deactivation waits); removed allocations are soft-deleted. Returns what changed, for the audit.
+   * Makes the centre's allocation exactly `codes` (track codes). Added technologies must be on offer: active in
+   * technology_tracks (read FOR SHARE, so a concurrent deactivation waits), or in the LMS's list when that is in force;
+   * removed allocations are soft-deleted. Returns what changed, for the audit.
    */
-  private async setTechnologies(centreId: string, codes: string[], m: EntityManager): Promise<{ added: string[]; removed: string[] }> {
+  private async setTechnologies(
+    centreId: string,
+    codes: string[],
+    tracks: TrackList,
+    m: EntityManager,
+  ): Promise<{ added: string[]; removed: string[] }> {
     const current = await centreRepository.allocations(centreId, m);
     const have = new Set(current.map((a) => a.code));
     const added = codes.filter((c) => !have.has(c));
     const removed = current.filter((a) => !codes.includes(a.code));
     if (added.length) {
-      const ok: { id: string; code: string }[] = await m.query(
-        `SELECT tt."id", tt."code" FROM "technology_tracks" tt WHERE tt."code" = ANY($1::varchar[]) AND ${usableTrackSql('tt')} FOR SHARE`,
+      const fromLms = tracks.source === 'lms';
+      const known: { id: string; code: string }[] = await m.query(
+        `SELECT tt."id", tt."code" FROM "technology_tracks" tt
+         WHERE tt."code" = ANY($1::varchar[]) AND ${fromLms ? 'tt."isDelete" = false' : usableTrackSql('tt')} FOR SHARE`,
         [added],
       );
-      if (ok.length !== added.length)
+      const idOf = new Map(known.map((t) => [t.code, t.id]));
+      if (!added.every((code) => (fromLms ? tracks.isOffered(code) : idOf.has(code))))
         throw AppError.badRequest('A selected technology is not available', [
           { field: 'technologyCodes', message: 'Choose active technologies from the list only' },
         ]);
-      await m.getRepository(CentreTechnology).insert(ok.map((t) => ({ centreId, technologyTrackId: t.id })));
+      await m.getRepository(CentreTechnology).insert(
+        added.map((code) => {
+          const technologyTrackId = idOf.get(code);
+          return technologyTrackId ? { centreId, technologyTrackId } : { centreId, lmsTrackCode: code, lmsTrackName: tracks.nameOf(code) };
+        }),
+      );
     }
     if (removed.length)
       await m.getRepository(CentreTechnology).update({ id: In(removed.map((r) => r.id)) }, { isDelete: true, isActive: false });
@@ -191,6 +221,8 @@ export class CentreService {
   }
 
   async create(input: CreateCentreInput, req?: Request, actor?: CentreActor): Promise<PublicCentreDetail> {
+    /* Read before the transaction: no database lock is held while the LMS is asked. */
+    const tracks = await trackListService.load();
     const id = await AppDataSource.transaction(async (m) => {
       const district = await assertUsableRef(m, District, input.districtId, 'districtId', 'district');
       this.assertDistrictInState(district, input.stateId);
@@ -211,7 +243,7 @@ export class CentreService {
         },
         m,
       );
-      const technologies = await this.setTechnologies(centre.id, input.technologyCodes ?? [], m);
+      const technologies = await this.setTechnologies(centre.id, input.technologyCodes ?? [], tracks, m);
       await auditService.recordInTx(m, req, {
         action: AUDIT_ACTIONS.CENTRE_CREATE,
         resource: 'centre',
@@ -233,6 +265,7 @@ export class CentreService {
   }
 
   async update(id: string, input: UpdateCentreInput, req?: Request, actor?: CentreActor): Promise<PublicCentreDetail> {
+    const tracks = await trackListService.load();
     await AppDataSource.transaction(async (m) => {
       /* Locked: two concurrent allocation edits of one centre run one after the other. */
       const centre = await m.getRepository(Centre).findOne({ where: { id, isDelete: false }, lock: { mode: 'pessimistic_write' } });
@@ -258,7 +291,7 @@ export class CentreService {
 
       const { stateId: _stateId, technologyCodes, ...columns } = input;
       await centreRepository.update(id, { ...columns, districtId, talukaId }, m);
-      const technologies = technologyCodes ? await this.setTechnologies(id, technologyCodes, m) : undefined;
+      const technologies = technologyCodes ? await this.setTechnologies(id, technologyCodes, tracks, m) : undefined;
       await auditService.recordInTx(m, req, {
         action: AUDIT_ACTIONS.CENTRE_UPDATE,
         resource: 'centre',

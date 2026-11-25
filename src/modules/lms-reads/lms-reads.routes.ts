@@ -6,9 +6,22 @@ import { authorizePermission } from '../../middleware/authorize-permission.middl
 import { validateRequest } from '../../middleware/validate-request.middleware';
 import { AppError } from '../../shared/errors/app-error';
 import { LIVE_DATA_OFF, liveDataSettingService } from './live-data-setting.service';
-import { LIVE_DATA_SETTING_PERMISSIONS as S, LMS_READ_ANY, LMS_READ_PERMISSIONS as P } from './lms-reads.constants';
+import {
+  DYNAMIC_MODULES_DISABLED,
+  LIVE_DATA_SETTING_PERMISSIONS as S,
+  LMS_READ_ANY,
+  LMS_READ_PERMISSIONS as P,
+} from './lms-reads.constants';
 import { lmsReadsController as c } from './lms-reads.controller';
-import { liveDataBody, lmsAttendanceQuery, lmsListQuery, lmsLiveSessionsQuery, lmsSummaryQuery } from './lms-reads.validation';
+import {
+  liveDataBody,
+  lmsAttendanceQuery,
+  lmsCourseParams,
+  lmsCoursesQuery,
+  lmsListQuery,
+  lmsLiveSessionsQuery,
+  lmsSummaryQuery,
+} from './lms-reads.validation';
 
 /*
  * /api/v1/lms-reads — the Panel's LMS data, read live from the LMS tenant API (/tenant/v1) with Amrut's tenant key
@@ -39,6 +52,12 @@ async function liveDataGate(_req: Request, _res: Response, next: NextFunction) {
   }
 }
 
+/* The dynamic LMS reads do not exist while DYNAMIC_MODULES_ENABLED is off. */
+function dynamicModulesGate(_req: Request, _res: Response, next: NextFunction) {
+  if (env.DYNAMIC_MODULES_ENABLED) return next();
+  next(new AppError(HTTP_STATUS.NOT_FOUND, 'The LMS curriculum is switched off (DYNAMIC_MODULES_ENABLED)', DYNAMIC_MODULES_DISABLED));
+}
+
 lmsReadsRouter.get('/status', any(LMS_READ_ANY), c.status);
 lmsReadsRouter.get('/live-data', any(S.view), c.liveData);
 lmsReadsRouter.put('/live-data', any(S.update), validateRequest({ body: liveDataBody }), c.setLiveData);
@@ -51,3 +70,12 @@ lmsReadsRouter.get('/sessions', any(P.sessions), liveDataGate, validateRequest({
 lmsReadsRouter.get('/live-sessions', any(P.sessions), liveDataGate, validateRequest({ query: lmsLiveSessionsQuery }), c.liveSessions);
 lmsReadsRouter.get('/trainers', any(P.trainers), liveDataGate, validateRequest({ query: lmsListQuery }), c.trainers);
 lmsReadsRouter.get('/attendance', any(P.attendance), liveDataGate, validateRequest({ query: lmsAttendanceQuery }), c.attendance);
+lmsReadsRouter.get('/courses', any(P.curriculum), dynamicModulesGate, liveDataGate, validateRequest({ query: lmsCoursesQuery }), c.courses);
+lmsReadsRouter.get(
+  '/courses/:courseCode/curriculum',
+  any(P.curriculum),
+  dynamicModulesGate,
+  liveDataGate,
+  validateRequest({ params: lmsCourseParams }),
+  c.curriculum,
+);

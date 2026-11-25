@@ -19,6 +19,9 @@ const MeDto = UserDto.extend({
   portal: z
     .enum(['admin', 'website'])
     .describe('website: the account holds the Website Admin role and works in the CMS menu only; admin: the full panel'),
+  features: z
+    .object({ dynamicModules: z.boolean().describe('DYNAMIC_MODULES_ENABLED: the LMS is the only source of the curriculum') })
+    .describe('Server switches the panel follows'),
   csrfToken: z.string(),
 });
 
