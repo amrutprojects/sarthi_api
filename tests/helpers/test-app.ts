@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import bcrypt from 'bcrypt';
-import request from 'supertest';
+import { request } from './supertest-loopback';
 import type { Express } from 'express';
 import { In } from 'typeorm';
 import { createApp } from '../../src/app';

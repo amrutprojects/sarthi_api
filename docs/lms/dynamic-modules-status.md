@@ -10,9 +10,12 @@ Wave 9, Amrut part (25 Nov 2026). Switch `DYNAMIC_MODULES_ENABLED`, off by defau
 - Panel: the three menus hidden, "LMS Curriculum" list and page, registration tracks from the API (d873b7b, 749417d).
 - Run on port 5001 against a fake LMS: refusals, reads, curriculum, track lists. The student sync is unchanged, its suites pass.
 
+**Tests (27 Nov 2026)**
+- `npm test` green: the reds that were also on `main` (rate limits and other `??=` test defaults that `.env.test` overrode, stale
+  test expectations, supertest calling another program's port) are fixed in the test setup; no app code changed.
+
 **Not done / not tested**
 - The panel screens in a signed-in browser (component tests only); the real lms-api (its answers are faked).
-- Red on untouched code too: `announcements`, `board`, `student-import-matrix` (religion-in-english), `edp-portal` (OTP timing).
 
 **Next step**
 - lms-api: a light `GET /tenant/v1/courses` with titles (the catalogue also sends batches and trainers), an `entity_code` filter on the

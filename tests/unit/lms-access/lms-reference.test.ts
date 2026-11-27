@@ -8,7 +8,7 @@ jest.mock('../../../src/lms/reference/reference.repository', () => ({
 }));
 
 import type { Express, NextFunction, Request, Response } from 'express';
-import request from 'supertest';
+import { request } from '../../helpers/supertest-loopback';
 import { createApp } from '../../../src/app';
 import { appConfig } from '../../../src/config/app.config';
 import type { ReferencePullRows } from '../../../src/lms/reference/reference.repository';
