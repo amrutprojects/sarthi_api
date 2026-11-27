@@ -309,7 +309,9 @@ describe('B. row rules (one file, one row per case)', () => {
     ['mobile-starts-with-5', { mobile_number: '5876543210' }, ['mobile_number:MOBILE_INVALID']],
     ['mobile-9-digits', { mobile_number: '987654321' }, ['mobile_number:MOBILE_INVALID']],
     ['religion-missing', { religion: '' }, ['religion:REQUIRED']],
-    ['religion-in-english', { religion: 'Hindu' }, ['religion:REF_UNKNOWN']],
+    /* The English spelling is read as हिंदू (RELIGION_SPELLINGS, since 16 Nov 2026); any other religion is still refused. */
+    ['ok-religion-in-english', { religion: 'Hindu' }, []],
+    ['religion-unknown', { religion: 'Buddhist' }, ['religion:REF_UNKNOWN']],
     ['caste-missing', { caste: '' }, ['caste:REQUIRED']],
     ['caste-unknown', { caste: 'Unknown caste' }, ['caste:REF_UNKNOWN']],
     ['centre-missing', { course_centre: '' }, ['course_centre:REQUIRED']],

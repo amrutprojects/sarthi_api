@@ -154,7 +154,8 @@ describe('Board members seed', () => {
     expect(pub.subtitle).toEqual(pair('अमृत संस्थेचे नियामक मंडळ व कार्यक्रमाचे नेतृत्व.', 'The AMRUT Governing Board and programme leadership.'));
     expect(pub.notice).toBeNull();
     expect(pub.members.map(({ id: _id, photoUrl, subtitle, ...rest }: Record<string, unknown>) => ({ ...rest, photoUrl, subtitle }))).toEqual(
-      SEEDED.map((s) => ({ ...s, description: null, photoUrl: null, subtitle: null })),
+      /* The website gets null for a blank description, and the text where the seed has one. */
+      SEEDED.map((s) => ({ ...s, description: s.description.mr ? s.description : null, photoUrl: null, subtitle: null })),
     );
   });
 

@@ -160,7 +160,7 @@ describe('Adding an announcement', () => {
   });
 
   it('takes an address typed as www. and stores it with https://', async () => {
-    const res = await create(announcement(4, { link: ' www.example.gov.in/notice ' })).expect(201);
+    const res = await create(announcement(8, { link: ' www.example.gov.in/notice ' })).expect(201);
     expect(res.body.data).toMatchObject({ link: 'https://www.example.gov.in/notice' });
     expect((await patch(res.body.data.id, { link: 'WWW.mahadbt.gov.in' })).body.data).toMatchObject({ link: 'https://WWW.mahadbt.gov.in' });
   });

@@ -379,6 +379,8 @@ describe('EDP account: sign-up with an emailed OTP', () => {
     );
     expect((await request(app).post(`${EDP}/auth/otp-status`).send({ email })).body.data).toEqual({
       email,
+      /* Where the OTP was texted, masked (added with the SMS OTP, 30 Oct 2026). */
+      mobile_masked: expect.stringMatching(/^\+91XXXXXX\d{4}$/),
       otp_expires_in: 0,
       resend_after: 0,
     });
