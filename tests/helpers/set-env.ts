@@ -14,10 +14,29 @@ process.env.DOCUMENT_STORAGE_DIR = 'storage-test/documents';
 process.env.STORAGE_DRIVER = 'local';
 /* LMS sign-in endpoints refuse unsigned calls; the tests sign with this test-only secret (.env.test values win if set). */
 process.env.LMS_INTEGRATION_SECRET ??= 'db-test-lms-integration-secret-0123456789';
-/* No LMS tenant code is preset in the app (entered by hand per installation); the DB tests use an explicit test code. */
-process.env.LMS_TENANT_CODE ??= 'TEST_TENANT';
+/*
+ * Values the database tests assert on are pinned with plain assignment, not ??=: globalSetup loads .env.test into the
+ * parent process, so the workers already carry its keys, and ??= never replaces one — not even an empty one
+ * (`LMS_TENANT_CODE=` in .env.test). Before 27 Nov 2026 these were ??= defaults that a local .env.test silently
+ * overrode, failing the LMS sync, EDP portal and other suites.
+ *
+ * No LMS tenant code is preset in the app (entered by hand per installation); the DB tests use an explicit test code.
+ */
+process.env.LMS_TENANT_CODE = 'TEST_TENANT';
 /* The EDP portal tests sign up and sign in many times per file; its per-IP limit is not what they test. */
-process.env.EDP_RATE_LIMIT_MAX ??= '1000';
+process.env.EDP_RATE_LIMIT_MAX = '1000';
+/* The EDP portal tests assert the OTP lifetime (300 s, the default) and a resend wait equal to it (resend unset). */
+process.env.EDP_OTP_TTL_SECONDS = '300';
+process.env.EDP_OTP_RESEND_SECONDS = '';
+/*
+ * The same for the staff sign-in limit (LOGIN_RATE_LIMIT_MAX, 10 per window by default and in .env.test): the database
+ * and e2e suites sign in more often than that per file, all from one address, and failed with 429 RATE_LIMITED
+ * (27 Nov 2026). No test checks that limit.
+ */
+process.env.LOGIN_RATE_LIMIT_MAX = '1000';
+/* And the general per-IP limit (RATE_LIMIT_MAX, 300 in .env.test): several suites send more requests than that per file.
+ * The registration limiter keeps its own value; student-registration-rate-limit.e2e tests that one. */
+process.env.RATE_LIMIT_MAX = '10000';
 /* The contact the portal shows after submitting; the tests check it reaches the portal. */
-process.env.EDP_SUPPORT_EMAIL ??= 'edp.help@example.invalid';
-process.env.EDP_SUPPORT_MOBILE ??= '+91 80000 00000';
+process.env.EDP_SUPPORT_EMAIL = 'edp.help@example.invalid';
+process.env.EDP_SUPPORT_MOBILE = '+91 80000 00000';
