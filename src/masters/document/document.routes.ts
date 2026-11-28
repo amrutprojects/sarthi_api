@@ -5,6 +5,7 @@ import { P } from '../../modules/roles-permissions';
 import { authorizePermission } from '../../middleware/authorize-permission.middleware';
 import { validateRequest } from '../../middleware/validate-request.middleware';
 import { AppError } from '../../shared/errors/app-error';
+import { UPLOAD_MESSAGES, uploadErrorMessage } from '../../shared/http/upload-errors';
 import { documentController } from './document.controller';
 import { fileError, fileRuleMessage } from './document.storage';
 import {
@@ -42,9 +43,9 @@ const receiveFile = (req: Request, res: Response, next: NextFunction) =>
     }
     if (err instanceof multer.MulterError) {
       if (err.code === 'LIMIT_FILE_SIZE') next(fileError(fileRuleMessage()));
-      else if (err.code === 'LIMIT_UNEXPECTED_FILE' || err.code === 'LIMIT_FILE_COUNT') next(fileError('Attach a single file in the "file" field'));
+      else if (err.code === 'LIMIT_UNEXPECTED_FILE' || err.code === 'LIMIT_FILE_COUNT') next(fileError(UPLOAD_MESSAGES.ONE_FILE));
       /* Any other multer limit (field count, field size, …) is a malformed request, not a server fault. */
-      else next(AppError.badRequest(err.message));
+      else next(AppError.badRequest(uploadErrorMessage(err)));
       return;
     }
     /*
@@ -52,7 +53,7 @@ const receiveFile = (req: Request, res: Response, next: NextFunction) =>
      * before its closing boundary, a client that hung up) is a malformed request too: with memory storage
      * there is no disk write that could fail on the server's side.
      */
-    next(err instanceof AppError ? err : AppError.badRequest('Malformed multipart request'));
+    next(err instanceof AppError ? err : AppError.badRequest(UPLOAD_MESSAGES.MALFORMED));
   });
 
 /* /api/v1/cms/documents — Document Master. See state.routes.ts for the shared conventions. */

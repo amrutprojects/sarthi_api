@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-export const uuid = z.string().uuid('Must be a valid UUID');
+/* Messages without their own text come from the global error map (error-map.ts), which names the field. */
+export const uuid = z.string().uuid();
 export const idParams = z.object({ id: uuid });
 
 /* Params of a nested route segment: parentIdParams('stateId') validates { stateId: <uuid> }. */
@@ -16,10 +17,10 @@ export const password = z
   .regex(/[A-Z]/, 'Password must contain an uppercase letter')
   .regex(/[0-9]/, 'Password must contain a digit');
 
-export const email = z.string().trim().toLowerCase().email('Must be a valid email address').max(255);
-export const name = z.string().trim().min(1, 'Required').max(150);
+export const email = z.string().trim().toLowerCase().email('Enter a valid email address, for example name@example.com.').max(255);
+export const name = z.string().trim().min(1).max(150);
 export const description = z.string().trim().max(1000).nullable().optional();
-export const idList = (field: string) => z.array(uuid).max(500, `Too many ${field}`);
+export const idList = (field: string) => z.array(uuid).max(500, `Choose at most 500 ${field} at a time.`);
 
 /*
  * CMS master data names (State / District / Taluka).
@@ -36,8 +37,8 @@ export const masterName = z
   .pipe(
     z
       .string()
-      .min(2, 'Must be at least 2 characters')
-      .max(100, 'Must be at most 100 characters')
+      .min(2)
+      .max(100)
       .regex(/^[\p{L}\p{M}][\p{L}\p{M}\d .,'’()/-]*$/u, 'Use letters, digits, spaces and . , ( ) - / only'),
   );
 
@@ -55,8 +56,8 @@ export const entityName = ({ min = 2, max = 100 }: { min?: number; max?: number 
     .pipe(
       z
         .string()
-        .min(min, `Must be at least ${min} characters`)
-        .max(max, `Must be at most ${max} characters`)
+        .min(min)
+        .max(max)
         .regex(/^[\p{L}\p{M}\d][\p{L}\p{M}\d .,'’()/&-]*$/u, 'Use letters, digits, spaces and . , ( ) - / & only'),
     );
 
@@ -68,7 +69,7 @@ const blankToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? 
 const optional = <T extends z.ZodTypeAny>(schema: T) => z.preprocess(blankToNull, schema.nullable().optional());
 
 /* Optional free text, trimmed. */
-export const optionalText = (max: number) => optional(z.string().trim().max(max, `Must be at most ${max} characters`));
+export const optionalText = (max: number) => optional(z.string().trim().max(max));
 
 export const optionalUuid = optional(uuid);
 
@@ -90,7 +91,7 @@ export const optionalHttpsUrl = (max = 500) =>
     z
       .string()
       .trim()
-      .max(max, `Must be at most ${max} characters`)
+      .max(max)
       .url('Enter a valid https link')
       .refine((v) => v.startsWith('https://'), 'Enter a valid https link'),
   );
@@ -98,10 +99,10 @@ export const optionalHttpsUrl = (max = 500) =>
 /* Whole number in a range. Multipart and query values arrive as strings, so they are coerced. */
 export const wholeNumber = (min: number, max: number) =>
   z.coerce
-    .number({ invalid_type_error: 'Enter a whole number' })
-    .int('Enter a whole number')
-    .min(min, `Must be at least ${min}`)
-    .max(max, `Must be at most ${max}`);
+    .number()
+    .int()
+    .min(min)
+    .max(max);
 
 export const optionalWholeNumber = (min: number, max: number) => optional(wholeNumber(min, max));
 
@@ -125,8 +126,8 @@ export const masterCode = (max: number, opts: { hyphen?: boolean } = {}) =>
     .pipe(
       z
         .string()
-        .min(2, 'Must be at least 2 characters')
-        .max(max, `Must be at most ${max} characters`)
+        .min(2)
+        .max(max)
         .regex(
           opts.hyphen ? /^[A-Z][A-Z0-9-]*$/ : /^[A-Z][A-Z0-9]*$/,
           opts.hyphen ? 'Use A–Z, 0–9 and hyphen, starting with a letter' : 'Use A–Z and 0–9 only, starting with a letter',

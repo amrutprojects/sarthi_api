@@ -13,6 +13,8 @@ import type { ListQuery, Paginated } from '../../shared/utils/pagination';
 import { auditService } from '../audit';
 import { rbacService, roleAssignmentService } from '../roles-permissions';
 
+const EMAIL_TAKEN = 'A user with this email already exists. Use another email, or edit the existing user.';
+
 export interface CreateUserInput {
   name: string;
   email: string;
@@ -63,7 +65,7 @@ export class UserService {
     const passwordHash = await this.hash(input.password);
 
     const id = await AppDataSource.transaction(async (m) => {
-      if (await userRepository.findByEmail(email, m)) throw AppError.conflict('A user with this email already exists');
+      if (await userRepository.findByEmail(email, m)) throw AppError.conflict(EMAIL_TAKEN, undefined, [{ field: 'body.email', message: EMAIL_TAKEN }]);
       const user = await userRepository.create({ name: input.name, email, passwordHash, isActive: input.isActive ?? true }, m);
       if (input.roleIds?.length) {
         if (!actor.permissions.has('users.assign-roles')) throw AppError.forbidden('You need users.assign-roles to assign roles');
@@ -90,7 +92,7 @@ export class UserService {
       if (input.email !== undefined) {
         const email = input.email.toLowerCase();
         const other = await userRepository.findByEmail(email, m);
-        if (other && other.id !== id) throw AppError.conflict('A user with this email already exists');
+        if (other && other.id !== id) throw AppError.conflict(EMAIL_TAKEN, undefined, [{ field: 'body.email', message: EMAIL_TAKEN }]);
         patch.email = email;
       }
       if (input.password !== undefined) patch.passwordHash = await this.hash(input.password);

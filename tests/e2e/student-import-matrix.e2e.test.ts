@@ -193,9 +193,9 @@ describe('A. whole-file checks', () => {
     ['A5 header row only', Buffer.from(HEADER.join(',') + '\n'), /no data rows/i],
     ['A6 a required column missing', csv([record()], HEADER.filter((h) => h !== 'aadhaar_number')), /Required columns missing: Aadhaar Number/],
     ['A7 two columns for the same field', csv([record()], [...HEADER, 'Aadhar']), /Two columns map to the same field "aadhaar_number"/],
-    ['A8 Windows-1252 (not UTF-8) CSV', Buffer.from('source_record_id,first_name\nMX-1,Ren\xe9\n', 'latin1'), /neither an XLSX workbook nor UTF-8/],
-    ['A9 UTF-16 "Unicode text" export from Excel', Buffer.from('﻿source_record_id,first_name\r\nMX-1,Asha\r\n', 'utf16le'), /binary data|neither/],
-    ['A10 a binary file renamed .csv', samplePng(), /binary data|neither/],
+    ['A8 Windows-1252 (not UTF-8) CSV', Buffer.from('source_record_id,first_name\nMX-1,Ren\xe9\n', 'latin1'), /not an Excel \(XLSX\) file or a UTF-8 CSV/],
+    ['A9 UTF-16 "Unicode text" export from Excel', Buffer.from('﻿source_record_id,first_name\r\nMX-1,Asha\r\n', 'utf16le'), /not a readable CSV|not an Excel/],
+    ['A10 a binary file renamed .csv', samplePng(), /not a readable CSV|not an Excel/],
     ['A11 a damaged XLSX', Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('not really a workbook')]), /could not be read/],
   ])('%s → IMPORT_FAILED with a clear reason', async (label, file, reason) => {
     const { op } = await people();
@@ -573,7 +573,7 @@ describe('E. documents ZIP', () => {
         return Buffer.from(z.toString('latin1').split('aa/evil.pdf').join('../evil.pdf'), 'latin1');
       },
       /* Refused by the ZIP library (yauzl) before the app's own "Unsafe path" check: either way, a 400. */
-      /Unsafe path|invalid relative path/,
+      /unsafe file name/,
     ],
     ['not a ZIP at all', async () => samplePdf(), /not a valid ZIP/],
   ])('refuses a documents file with a %s', async (_label, make, message) => {

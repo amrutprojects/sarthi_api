@@ -90,7 +90,7 @@ describe('off path (default): unchanged answers', () => {
       expect(stable(res.body)).toEqual({
         success: false,
         status: 404,
-        message: 'LMS reads are switched off (LMS_READS_ENABLED)',
+        message: 'Live LMS data is not available on this server. Ask your system administrator to switch it on.',
         data: null,
         error: { code: 'LMS_READS_DISABLED', requestId: '<id>' },
       });

@@ -2,7 +2,7 @@ import { env } from '../../config/env.config';
 import { HTTP_STATUS, type HttpStatus } from '../../constants/api-response.constants';
 import { AppError, type ErrorDetail } from '../../shared/errors/app-error';
 import type { PaginationMeta } from '../../utils/api-response';
-import { LMS_FULL_PAGE_SIZE, LMS_FULL_PAGES_MAX, LMS_READS_DISABLED, LMS_TENANT_READS } from './lms-reads.constants';
+import { LMS_FULL_PAGE_SIZE, LMS_FULL_PAGES_MAX, LMS_READ_MESSAGES, LMS_READS_DISABLED, LMS_TENANT_READS } from './lms-reads.constants';
 import {
   mapAttendance,
   mapBatch,
@@ -85,7 +85,7 @@ export function toAppError(err: LmsReadError): AppError {
   if (err.retryAfterSeconds !== undefined) details.push({ field: 'retryAfterSeconds', message: String(err.retryAfterSeconds) });
   return new AppError(
     PANEL_STATUS[err.code] ?? HTTP_STATUS.SERVICE_UNAVAILABLE,
-    err.message,
+    LMS_READ_MESSAGES[err.code],
     err.code,
     details.length ? details : undefined,
   );
@@ -129,11 +129,11 @@ export class LmsReadsService {
 
   private client(): TenantReadClient {
     const s = this.settings();
-    if (!s.enabled) throw new AppError(HTTP_STATUS.NOT_FOUND, 'LMS reads are switched off (LMS_READS_ENABLED)', LMS_READS_DISABLED);
+    if (!s.enabled) throw new AppError(HTTP_STATUS.NOT_FOUND, LMS_READ_MESSAGES.LMS_READS_DISABLED, LMS_READS_DISABLED);
     if (!s.baseUrl || !s.apiKey)
       throw new AppError(
         HTTP_STATUS.SERVICE_UNAVAILABLE,
-        'LMS reads are not configured (LMS_EXTERNAL_BASE_URL, LMS_TENANT_API_KEY)',
+        LMS_READ_MESSAGES.LMS_NOT_CONFIGURED,
         'LMS_NOT_CONFIGURED',
       );
     /* In-memory identity of the configuration; never logged or returned. */
@@ -201,7 +201,7 @@ export class LmsReadsService {
       if (r.fetchedAt > fetchedAt) fetchedAt = r.fetchedAt;
       if (page >= (r.meta?.totalPages ?? 1)) return { rows, fetchedAt };
     }
-    throw new AppError(HTTP_STATUS.SERVICE_UNAVAILABLE, 'The LMS has more tracks than the Panel reads', 'LMS_BAD_ANSWER');
+    throw new AppError(HTTP_STATUS.SERVICE_UNAVAILABLE, LMS_READ_MESSAGES.LMS_BAD_ANSWER, 'LMS_BAD_ANSWER');
   }
 
   /* Dynamic LMS: the published courses of the tenant's entities (the course part of API-100). */

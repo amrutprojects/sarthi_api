@@ -52,7 +52,7 @@ describe('POST /auth/login', () => {
     const unknown = await request(app).post(`${API}/auth/login`).send({ email: 'nobody@test.local', password: PASSWORD });
     expect(wrong.status).toBe(401);
     expect(unknown.status).toBe(401);
-    expect(wrong.body.message).toBe('Invalid email or password');
+    expect(wrong.body.message).toBe('The email or password is not correct. Check them and try again.');
     expect(unknown.body.message).toBe(wrong.body.message);
   });
 
@@ -63,7 +63,7 @@ describe('POST /auth/login', () => {
     for (const u of [inactive, deleted]) {
       const res = await request(app).post(`${API}/auth/login`).send({ email: u.email, password: PASSWORD });
       expect(res.status).toBe(401);
-      expect(res.body.message).toBe('Invalid email or password');
+      expect(res.body.message).toBe('The email or password is not correct. Check them and try again.');
     }
   });
 

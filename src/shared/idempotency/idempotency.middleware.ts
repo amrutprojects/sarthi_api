@@ -51,14 +51,14 @@ export const idempotent: RequestHandler = (req, res, next) => {
       if (existing.requestHash !== requestHash) {
         throw new AppError(
           HTTP_STATUS.UNPROCESSABLE_ENTITY,
-          'This Idempotency-Key was already used for a different request',
+          'This form was already sent with different details. Reload the page and send it again.',
           ERROR_CODES.IDEMPOTENCY_KEY_REUSED,
         );
       }
       if (existing.statusCode === null)
         throw new AppError(
           HTTP_STATUS.CONFLICT,
-          'A request with this Idempotency-Key is still in progress',
+          'This request is still being processed. Wait a moment, then reload the page to see the result.',
           ERROR_CODES.IDEMPOTENCY_IN_PROGRESS,
         );
       res.setHeader('Idempotent-Replayed', 'true');

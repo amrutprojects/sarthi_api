@@ -96,8 +96,9 @@ export class MasterService {
       if (exceptId) qb.andWhere('m.id <> :exceptId', { exceptId });
       const other = await qb.getOne();
       if (other) {
-        const suffix = other.isDelete ? ' (reserved by a deleted record)' : '';
-        throw AppError.conflict(MESSAGES.alreadyExists(this.def.label, field) + suffix);
+        const suffix = other.isDelete ? '. A deleted record still uses it, so choose another' : '';
+        const message = MESSAGES.alreadyExists(this.def.label, field) + suffix;
+        throw AppError.conflict(message, undefined, [{ field: `body.${field}`, message }]);
       }
     }
   }
@@ -142,7 +143,9 @@ export class MasterService {
       if (!this.def.ordered) delete patch.displayOrder;
       if (patch.code === e.code) delete patch.code;
       if (patch.code !== undefined && (await this.isReferenced(m, id)))
-        throw AppError.conflict(`${this.def.label} is in use; its code cannot be changed`);
+        throw AppError.conflict(`${this.def.label} is in use, so its code cannot be changed`, undefined, [
+          { field: 'body.code', message: `${this.def.label} is in use, so its code cannot be changed` },
+        ]);
       await this.assertUnique(m, patch, id);
       if (Object.keys(patch).length) await this.repo.update(id, patch, m);
       await auditService.recordInTx(m, req, {

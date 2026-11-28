@@ -4,6 +4,7 @@ import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import { logger } from '../../observability/logger';
 import { AppError } from '../../shared/errors/app-error';
+import { UPLOAD_MESSAGES, uploadErrorMessage } from '../../shared/http/upload-errors';
 /*
  * The project's one file store: STORAGE_DIR on disk, or the private S3 bucket when STORAGE_DRIVER=s3.
  * Member photos live beside the student documents under their own 'cms/board-members/' prefix and,
@@ -66,14 +67,14 @@ export function makeReceivePhoto(opts: { fieldSize: number; tooLong?: string }) 
     if (!req.is('multipart/form-data')) return next();
     upload(req, res, (err: unknown) => {
       if (err instanceof multer.MulterError) {
-        if (err.code === 'LIMIT_FILE_SIZE') return next(invalid(`The photo is larger than ${PHOTO_MAX_MB} MB`));
+        if (err.code === 'LIMIT_FILE_SIZE') return next(invalid(`The photo is larger than ${PHOTO_MAX_MB} MB. Choose a smaller photo and try again.`));
         if (err.code === 'LIMIT_UNEXPECTED_FILE' || err.code === 'LIMIT_FILE_COUNT')
-          return next(invalid('Send at most one photo, in the "photo" field'));
+          return next(invalid('Attach one photo only.'));
         if (err.code === 'LIMIT_FIELD_COUNT')
-          return next(AppError.validation([{ field: 'body.data', message: 'Send the member as one "data" field' }]));
+          return next(AppError.validation([{ field: 'body.data', message: UPLOAD_MESSAGES.MALFORMED }]));
         if (err.code === 'LIMIT_FIELD_VALUE' && opts.tooLong)
           return next(AppError.validation([{ field: 'body.data', message: opts.tooLong }]));
-        return next(AppError.badRequest(`Invalid upload: ${err.message}`));
+        return next(AppError.badRequest(uploadErrorMessage(err)));
       }
       if (err) return next(err as Error);
 
@@ -85,7 +86,7 @@ export function makeReceivePhoto(opts: { fieldSize: number; tooLong?: string }) 
       try {
         req.body = JSON.parse(String(raw)) as unknown;
       } catch {
-        return next(AppError.validation([{ field: 'body.data', message: 'data must be valid JSON' }]));
+        return next(AppError.validation([{ field: 'body.data', message: 'The form details could not be read. Reload the page and try again.' }]));
       }
       next();
     });

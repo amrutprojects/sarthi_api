@@ -323,12 +323,12 @@ describe('Validation', () => {
   it('refuses the removed organisation and expertise keys, on create and on edit', async () => {
     const create = await createJson(member(8, { organisation: pair('संस्था', 'Institute') }));
     expect(create.status).toBe(422);
-    expect(details(create)).toEqual([{ field: 'body', message: expect.stringContaining('organisation') }]);
+    expect(details(create)).toEqual([{ field: 'body', message: expect.stringMatching(/not accepted here: Organisation\./) }]);
 
     const [first] = await listAll();
     const edit = await patchJson(first!.id, { expertise: pair('शिवणकाम', 'Tailoring') });
     expect(edit.status).toBe(422);
-    expect(details(edit)).toEqual([{ field: 'body', message: expect.stringContaining('expertise') }]);
+    expect(details(edit)).toEqual([{ field: 'body', message: expect.stringMatching(/not accepted here: Expertise\./) }]);
     expect((await request(app).get(`${ADMIN_URL}/${first!.id}`).set(auth(admin.token))).body.data).toEqual(first);
   });
 });
@@ -459,7 +459,7 @@ describe('Profile ("View Profile")', () => {
       expect.arrayContaining([
         { field: 'body.keyAchievements', message: 'Key Achievements must have Marathi and English lists' },
         { field: 'body.administrativeRoles.en', message: 'Administrative Roles (English) is required' },
-        { field: 'body.education', message: expect.stringContaining('extra') },
+        { field: 'body.education', message: expect.stringMatching(/not accepted here: Extra\./) },
       ]),
     );
   });

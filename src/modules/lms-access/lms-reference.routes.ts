@@ -20,7 +20,7 @@ export function requireClientScope(scope: string): RequestHandler {
   return (req, _res, next) => {
     const client = CLIENT_RE.exec(req.header('authorization') ?? '')?.[1] ?? '';
     if (!(CLIENT_SCOPES[client] ?? []).includes(scope)) {
-      next(AppError.forbidden(`The calling service client does not hold the ${scope} scope`));
+      next(AppError.forbidden('This connected service is not allowed to read this data. Ask the system administrator to grant it access.'));
       return;
     }
     next();

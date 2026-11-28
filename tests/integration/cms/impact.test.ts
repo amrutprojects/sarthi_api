@@ -307,7 +307,7 @@ describe('Validation', () => {
   it('refuses a malformed reorder list', async () => {
     expect(details(await reorder(undefined))).toEqual([{ field: 'body.ids', message: 'ids is required' }]);
     expect(details(await reorder([]))).toEqual([{ field: 'body.ids', message: 'ids must list the cards' }]);
-    expect(details(await reorder(['nope']))).toEqual([{ field: 'body.ids.0', message: 'Must be a valid UUID' }]);
+    expect(details(await reorder(['nope']))).toEqual([{ field: 'body.ids.0', message: 'Selected items (entry 1) does not point to a valid record. Reload the page and choose it again.' }]);
     expect(details(await reorder([UNKNOWN, UNKNOWN]))).toEqual([{ field: 'body.ids', message: 'Each card may appear only once' }]);
     expect(
       (

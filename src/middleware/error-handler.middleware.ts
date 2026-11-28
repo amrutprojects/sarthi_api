@@ -12,13 +12,9 @@ interface PgDriverError {
 }
 
 /* Unknown routes: a JSON 404 in the standard envelope. */
-export const notFoundHandler: RequestHandler = (req, res) => {
-  ApiResponse.error(
-    res,
-    HTTP_STATUS.NOT_FOUND,
-    `${RESPONSE_MESSAGES.ROUTE_NOT_FOUND}: ${req.method} ${req.path}`,
-    ERROR_CODES.ROUTE_NOT_FOUND,
-  );
+/* The method and path are in the request log (pino-http), not in the text shown to people. */
+export const notFoundHandler: RequestHandler = (_req, res) => {
+  ApiResponse.error(res, HTTP_STATUS.NOT_FOUND, RESPONSE_MESSAGES.ROUTE_NOT_FOUND, ERROR_CODES.ROUTE_NOT_FOUND);
 };
 
 /*

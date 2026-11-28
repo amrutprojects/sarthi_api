@@ -32,8 +32,9 @@ export class AppError extends Error {
   static notFound(message: string = RESPONSE_MESSAGES.RESOURCE_NOT_FOUND) {
     return new AppError(HTTP_STATUS.NOT_FOUND, message, ERROR_CODES.NOT_FOUND);
   }
-  static conflict(message: string = RESPONSE_MESSAGES.DUPLICATE_RECORD, code: string = ERROR_CODES.CONFLICT) {
-    return new AppError(HTTP_STATUS.CONFLICT, message, code);
+  /* `details` names the field the conflict is about, so a form can show the sentence next to it. */
+  static conflict(message: string = RESPONSE_MESSAGES.DUPLICATE_RECORD, code: string = ERROR_CODES.CONFLICT, details?: ErrorDetail[]) {
+    return new AppError(HTTP_STATUS.CONFLICT, message, code, details);
   }
   static validation(details: ErrorDetail[], message: string = RESPONSE_MESSAGES.VALIDATION_FAILED) {
     return new AppError(HTTP_STATUS.UNPROCESSABLE_ENTITY, message, ERROR_CODES.VALIDATION_ERROR, details);

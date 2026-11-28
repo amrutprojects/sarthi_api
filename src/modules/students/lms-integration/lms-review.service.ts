@@ -94,7 +94,7 @@ export const lmsReviewService = {
       let created: Student | null = null;
       if (decision === 'SAME_PERSON') {
         const match = await m.getRepository(Student).findOne({ where: { id: r.matchStudentId, isDelete: false } });
-        if (!match) throw AppError.conflict('The matched student no longer exists; decide DIFFERENT_PERSON or HOLD');
+        if (!match) throw AppError.conflict('The matched student no longer exists. Choose "Different person" or "Hold" instead.');
         r.status = 'DECIDED';
         r.studentId = match.id;
       } else if (decision === 'DIFFERENT_PERSON') {

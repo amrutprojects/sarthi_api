@@ -151,7 +151,7 @@ export const lmsSyncService = {
   async push(studentIds: string[]) {
     const tenantCode = tenant();
     if (!tenantCode)
-      throw new AppError(HTTP_STATUS.CONFLICT, 'The LMS tenant code is not set up yet (LMS_TENANT_CODE)', 'LMS_TENANT_NOT_CONFIGURED');
+      throw new AppError(HTTP_STATUS.CONFLICT, 'Students cannot be sent to the LMS yet, because the LMS connection is not set up. Ask your system administrator to set it up.', 'LMS_TENANT_NOT_CONFIGURED');
     const ids = [...new Set(studentIds)];
     const rows: { id: string; eligible: boolean }[] = await ds().query(
       `SELECT s."id", (${ELIGIBLE_STUDENT_SQL}) AS "eligible" FROM "students" s WHERE s."id" = ANY($1::uuid[]) AND s."isDelete" = false`,
@@ -202,9 +202,9 @@ export const lmsSyncService = {
   /* "Run now": one full cycle, answered with its counts. */
   async run(): Promise<SyncCycleStats> {
     if (!getLmsSyncWorker().enabled)
-      throw new AppError(HTTP_STATUS.CONFLICT, 'The LMS sync is switched off (LMS_SYNC_ENABLED)', 'LMS_SYNC_DISABLED');
+      throw new AppError(HTTP_STATUS.CONFLICT, 'Sending students to the LMS is switched off on this server. Ask your system administrator to switch it on.', 'LMS_SYNC_DISABLED');
     const stats = (await triggerLmsSync()) as SyncCycleStats | undefined;
-    if (!stats) throw new AppError(HTTP_STATUS.SERVICE_UNAVAILABLE, 'The sync cycle failed; see the server log', 'LMS_SYNC_FAILED');
+    if (!stats) throw new AppError(HTTP_STATUS.SERVICE_UNAVAILABLE, 'Sending students to the LMS did not finish. Try again in a few minutes. If it keeps happening, contact support.', 'LMS_SYNC_FAILED');
     return stats;
   },
 };

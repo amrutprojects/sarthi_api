@@ -86,7 +86,7 @@ describe('readDocumentsZip', () => {
     const file = path.join(os.tmpdir(), `zip-slip-${process.pid}.zip`);
     fs.writeFileSync(file, Buffer.from(patched, 'latin1'));
     try {
-      await expect(readDocumentsZip(file, limits, async () => undefined)).rejects.toThrow(/Unsafe path|invalid relative path/);
+      await expect(readDocumentsZip(file, limits, async () => undefined)).rejects.toThrow(/unsafe file name/);
     } finally {
       fs.rmSync(file, { force: true });
     }
@@ -95,7 +95,7 @@ describe('readDocumentsZip', () => {
   it('refuses archives with too many files or too much total data', async () => {
     const many = Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`MA-${i}/PHOTO.pdf`, samplePdf()]));
     await expect(read(many, { ...limits, maxFiles: 3 })).rejects.toThrow(/more than 3 files/);
-    await expect(read(many, { ...limits, maxTotalBytes: 100 })).rejects.toThrow(/total size/);
+    await expect(read(many, { ...limits, maxTotalBytes: 100 })).rejects.toThrow(/too large once unpacked/);
   });
 
   it('rejects a file that is not a ZIP', async () => {

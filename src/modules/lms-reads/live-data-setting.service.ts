@@ -92,8 +92,8 @@ export class LiveDataSettingService {
       throw new AppError(
         HTTP_STATUS.CONFLICT,
         before.blocker === 'MASTER_SWITCH_OFF'
-          ? 'Live LMS data cannot be switched on: the server master switch LMS_READS_ENABLED is off'
-          : 'Live LMS data cannot be switched on: the LMS link is not configured',
+          ? 'Live LMS data cannot be switched on yet, because it is not available on this server. Ask your system administrator to enable it.'
+          : 'Live LMS data cannot be switched on yet, because the LMS connection is not set up. Ask your system administrator to set it up.',
         LIVE_DATA_UNAVAILABLE,
         [{ field: 'blocker', message: before.blocker ?? '' }, ...before.missing.map((m) => ({ field: 'missing', message: m }))],
       );

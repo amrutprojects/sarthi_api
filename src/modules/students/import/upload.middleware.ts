@@ -5,6 +5,7 @@ import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import { env } from '../../../config/env.config';
 import { AppError } from '../../../shared/errors/app-error';
+import { uploadErrorMessage } from '../../../shared/http/upload-errors';
 
 const MB = 1024 * 1024;
 const tmpDir = path.join(os.tmpdir(), 'amrut-uploads');
@@ -32,7 +33,13 @@ const handle = (mw: ReturnType<typeof upload.fields>) => (req: Request, res: Res
   mw(req, res, (err: unknown) => {
     cleanupAfterResponse(req, res);
     if (err instanceof multer.MulterError) {
-      next(AppError.badRequest(err.code === 'LIMIT_FILE_SIZE' ? `A file is larger than ${env.DOCUMENTS_ZIP_MAX_MB} MB` : err.message));
+      next(
+        AppError.badRequest(
+          err.code === 'LIMIT_FILE_SIZE'
+            ? `A file is larger than ${env.DOCUMENTS_ZIP_MAX_MB} MB. Choose a smaller file and try again.`
+            : uploadErrorMessage(err),
+        ),
+      );
       return;
     }
     if (err) return next(err as Error);
@@ -40,9 +47,9 @@ const handle = (mw: ReturnType<typeof upload.fields>) => (req: Request, res: Res
     const data = files.file?.[0];
     const zip = files.documents?.[0];
     if (data && data.size > env.IMPORT_MAX_FILE_MB * MB)
-      return next(AppError.badRequest(`The data file is larger than ${env.IMPORT_MAX_FILE_MB} MB`));
+      return next(AppError.badRequest(`The data file is larger than ${env.IMPORT_MAX_FILE_MB} MB. Split it into smaller files and upload each one.`));
     if (zip && zip.size > env.DOCUMENTS_ZIP_MAX_MB * MB)
-      return next(AppError.badRequest(`The documents ZIP is larger than ${env.DOCUMENTS_ZIP_MAX_MB} MB`));
+      return next(AppError.badRequest(`The documents ZIP is larger than ${env.DOCUMENTS_ZIP_MAX_MB} MB. Split the documents into smaller ZIP files and upload each one.`));
     next();
   });
 

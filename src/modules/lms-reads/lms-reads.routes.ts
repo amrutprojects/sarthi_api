@@ -10,6 +10,7 @@ import {
   DYNAMIC_MODULES_DISABLED,
   LIVE_DATA_SETTING_PERMISSIONS as S,
   LMS_READ_ANY,
+  LMS_READ_MESSAGES,
   LMS_READ_PERMISSIONS as P,
 } from './lms-reads.constants';
 import { lmsReadsController as c } from './lms-reads.controller';
@@ -45,7 +46,7 @@ async function liveDataGate(_req: Request, _res: Response, next: NextFunction) {
     /* Master switch off: the service answers 404 LMS_READS_DISABLED, as before G-2. */
     if (!env.LMS_READS_ENABLED) return next();
     if (!(await liveDataSettingService.isOn()))
-      return next(new AppError(HTTP_STATUS.NOT_FOUND, 'Live LMS data is switched off (System Settings)', LIVE_DATA_OFF));
+      return next(new AppError(HTTP_STATUS.NOT_FOUND, LMS_READ_MESSAGES.LMS_LIVE_DATA_OFF, LIVE_DATA_OFF));
     return next();
   } catch (err) {
     return next(err);
@@ -55,7 +56,7 @@ async function liveDataGate(_req: Request, _res: Response, next: NextFunction) {
 /* The dynamic LMS reads do not exist while DYNAMIC_MODULES_ENABLED is off. */
 function dynamicModulesGate(_req: Request, _res: Response, next: NextFunction) {
   if (env.DYNAMIC_MODULES_ENABLED) return next();
-  next(new AppError(HTTP_STATUS.NOT_FOUND, 'The LMS curriculum is switched off (DYNAMIC_MODULES_ENABLED)', DYNAMIC_MODULES_DISABLED));
+  next(new AppError(HTTP_STATUS.NOT_FOUND, LMS_READ_MESSAGES.DYNAMIC_MODULES_DISABLED, DYNAMIC_MODULES_DISABLED));
 }
 
 lmsReadsRouter.get('/status', any(LMS_READ_ANY), c.status);

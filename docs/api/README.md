@@ -18,8 +18,15 @@ Both are on by default outside production (`API_DOCS_ENABLED`). Each operation l
 
 ```json
 { "success": true, "message": "Users retrieved successfully", "data": [], "meta": { "page": 1, "limit": 10, "total": 0, "totalPages": 1 } }
-{ "success": false, "message": "Validation failed", "error": { "code": "VALIDATION_ERROR", "details": [{ "field": "body.email", "message": "Must be a valid email address" }], "requestId": "…" } }
+{ "success": false, "message": "Some details are missing or not valid. Correct the highlighted fields and try again.", "error": { "code": "VALIDATION_ERROR", "details": [{ "field": "body.email", "message": "Enter a valid email address, for example name@example.com." }], "requestId": "…" } }
 ```
+
+Clients branch on `error.code` and `details[].field`, never on the text. Every `message` is a plain sentence for a
+person: what is wrong and what to do. No status, path, SQL, library or exception text is ever sent. Schema
+constraints without their own message get a sentence naming the field from the global Zod error map
+(`src/shared/validation/error-map.ts`, e.g. "Name is required.", "Enter a whole number for Seats."); upload
+refusals from `src/shared/http/upload-errors.ts`; live LMS failures from `LMS_READ_MESSAGES`. A 409 about one field
+(duplicate code, name or email) names it in `details[].field`.
 
 `X-Request-Id` is accepted (1–100 letters, digits, `.`, `_`, `-`) or generated, and returned on every response; quote it when reporting a problem.
 

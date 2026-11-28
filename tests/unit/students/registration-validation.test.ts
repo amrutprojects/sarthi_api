@@ -1,6 +1,10 @@
 import '../../helpers/unit-env';
 import { registrationBody } from '../../../src/modules/students/registration/registration.validation';
 import { withVerhoeffDigit } from '../../../src/modules/students/aadhaar';
+import { installPlainErrorMap } from '../../../src/shared/validation/error-map';
+
+/* As in the server (validate-request installs it): constraints without their own text get plain sentences. */
+installPlainErrorMap();
 
 const valid = {
   first_name: 'Asha',
@@ -61,14 +65,14 @@ describe('registration request validation', () => {
     [{ aadhaar_number: '234567890123' }, 'aadhaar_number', 'Aadhaar number must be 12 digits with a valid checksum'],
     [{ mobile_number: '5876543210' }, 'mobile_number', 'Mobile number must be a 10-digit Indian number starting 6–9'],
     [{ religion: 'Other' }, 'religion', 'Religion is not in the reference list'],
-    [{ region_id: 'pune' }, 'region_id', 'Must be a valid UUID'],
+    [{ region_id: 'pune' }, 'region_id', 'Region does not point to a valid record. Reload the page and choose it again.'],
     [{ first_name: 5 }, 'first_name', 'First name must be text'],
     [
       { documents: [{ document_type_id: valid.caste_id }, { document_type_id: valid.caste_id }] },
       'documents',
       'Each document type may be listed only once',
     ],
-    [{ status: 'APPROVED' }, '', "Unrecognized key(s) in object: 'status'"],
+    [{ status: 'APPROVED' }, '', 'This field is not accepted here: Status. Remove it and try again.'],
   ])('%j → %s: %s', (over, field, message) => {
     expect(messages({ ...valid, ...over })[field]).toBe(message);
   });

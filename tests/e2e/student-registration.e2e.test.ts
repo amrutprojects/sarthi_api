@@ -302,7 +302,7 @@ describe('POST /student-registrations', () => {
     const res = await request(app).post(URL).send(registration());
     spy.mockRestore();
     expect(res.status).toBe(HTTP_STATUS.INTERNAL_SERVER_ERROR);
-    expect(res.body).toMatchObject({ success: false, status: 500, data: null, message: 'Internal server error' });
+    expect(res.body).toMatchObject({ success: false, status: 500, data: null, message: 'Something went wrong on our side. Try again in a moment. If it keeps happening, contact support.' });
     expect(JSON.stringify(res.body)).not.toContain('secret detail');
     expect(await AppDataSource.getRepository(Student).count()).toBe(0);
   });

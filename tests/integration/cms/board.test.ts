@@ -293,7 +293,7 @@ describe('Validation', () => {
       [GIF, 'photo.gif', 'The photo must be a JPEG, PNG or WebP image'],
       [Buffer.from('<html><script>alert(1)</script></html>'), 'photo.png', 'The photo must be a JPEG, PNG or WebP image'],
       [PNG, 'photo.jpg', 'The file name does not match its content: this is a PNG image, so name it .png'],
-      [Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)]), 'big.png', 'The photo is larger than 5 MB'],
+      [Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)]), 'big.png', 'The photo is larger than 5 MB. Choose a smaller photo and try again.'],
     ];
     for (const [file, filename, message] of cases) {
       const res = await createWithPhoto(member(7), file, filename);
@@ -307,7 +307,7 @@ describe('Validation', () => {
   it('refuses malformed multipart data and a second file', async () => {
     const bad = await request(app).post(ADMIN_URL).set(auth(admin.token)).field('data', '{not json').attach('photo', PNG, 'a.png');
     expect(bad.status).toBe(422);
-    expect(details(bad)).toEqual([{ field: 'body.data', message: 'data must be valid JSON' }]);
+    expect(details(bad)).toEqual([{ field: 'body.data', message: 'The form details could not be read. Reload the page and try again.' }]);
 
     const two = await request(app)
       .post(ADMIN_URL)

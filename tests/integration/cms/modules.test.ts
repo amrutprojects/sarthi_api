@@ -222,7 +222,7 @@ describe('Modules page visibility', () => {
       .set(auth(admin.token))
       .send({ ...(await currentPayload()), isPublished: false });
     expect(res.status).toBe(422);
-    expect(JSON.stringify(res.body.error.details)).toContain('isPublished');
+    expect(JSON.stringify(res.body.error.details)).toContain('not accepted here: Is published.');
   });
 
   it('rejects the programme fact sheet in the PUT body (it belongs to the Programme page)', async () => {
@@ -232,7 +232,7 @@ describe('Modules page visibility', () => {
       .set(auth(admin.token))
       .send({ ...(await currentPayload()), facts });
     expect(res.status).toBe(422);
-    expect(JSON.stringify(res.body.error.details)).toContain('facts');
+    expect(JSON.stringify(res.body.error.details)).toContain('not accepted here: Facts.');
   });
 });
 

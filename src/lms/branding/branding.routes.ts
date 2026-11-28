@@ -5,6 +5,7 @@ import { P } from '../../modules/roles-permissions';
 import { authorizePermission } from '../../middleware/authorize-permission.middleware';
 import { validateRequest } from '../../middleware/validate-request.middleware';
 import { AppError } from '../../shared/errors/app-error';
+import { UPLOAD_MESSAGES, uploadErrorMessage } from '../../shared/http/upload-errors';
 import { lmsBrandingController } from './branding.controller';
 import { brandingEntitySchema, getBrandingSchema, updateBrandingSchema } from './branding.validator';
 
@@ -27,11 +28,11 @@ const receiveLogo = (req: Request, res: Response, next: NextFunction) =>
     const fileErr = (message: string) => AppError.badRequest(message, [{ field: 'file', message }]);
     if (err instanceof multer.MulterError) {
       if (err.code === 'LIMIT_FILE_SIZE') next(fileErr(logoRule()));
-      else if (err.code === 'LIMIT_UNEXPECTED_FILE' || err.code === 'LIMIT_FILE_COUNT') next(fileErr('Attach a single file in the "file" field.'));
-      else next(AppError.badRequest(err.message));
+      else if (err.code === 'LIMIT_UNEXPECTED_FILE' || err.code === 'LIMIT_FILE_COUNT') next(fileErr(UPLOAD_MESSAGES.ONE_FILE));
+      else next(AppError.badRequest(uploadErrorMessage(err)));
       return;
     }
-    next(err instanceof AppError ? err : AppError.badRequest('Malformed multipart request'));
+    next(err instanceof AppError ? err : AppError.badRequest(UPLOAD_MESSAGES.MALFORMED));
   });
 
 /*

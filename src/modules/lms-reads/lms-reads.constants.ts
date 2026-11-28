@@ -48,6 +48,28 @@ export const LMS_TENANT_READS = {
 export const LMS_READS_DISABLED = 'LMS_READS_DISABLED';
 export const DYNAMIC_MODULES_DISABLED = 'DYNAMIC_MODULES_DISABLED';
 
+/*
+ * What the person sees for each live-LMS failure. The read client's own messages (status, LMS code, timeout) are
+ * for the server log only; the screens get these sentences, and the codes stay in `error.code` / `details`.
+ */
+export const LMS_READ_MESSAGES = {
+  LMS_TIMEOUT: 'The LMS took too long to answer. Try again in a minute.',
+  LMS_UNREACHABLE: 'The LMS cannot be reached right now. Try again in a few minutes. If it keeps happening, contact support.',
+  LMS_UNAVAILABLE: 'The LMS is not available right now. Try again in a few minutes.',
+  LMS_RATE_LIMITED: 'The LMS is busy. Wait a minute and try again.',
+  LMS_KEY_REJECTED:
+    'The LMS did not accept the connection from this panel. Ask your system administrator to check the LMS connection settings.',
+  LMS_NOT_FOUND: 'The LMS has no data for this item. It may not be published yet. Check it in the LMS and try again.',
+  LMS_QUERY_REJECTED: 'The LMS could not answer this search. Change the filters and try again.',
+  LMS_BAD_ANSWER: 'The LMS sent an answer this panel could not read. Try again later. If it keeps happening, contact support.',
+  LMS_ERROR: 'The LMS could not complete the request. Try again later. If it keeps happening, contact support.',
+  LMS_READS_DISABLED: 'Live LMS data is not available on this server. Ask your system administrator to switch it on.',
+  LMS_NOT_CONFIGURED:
+    'The LMS connection is not set up on this server yet. Ask your system administrator to set it up.',
+  DYNAMIC_MODULES_DISABLED: 'The LMS curriculum is not switched on yet. Ask your system administrator to switch it on.',
+  LMS_LIVE_DATA_OFF: 'Live LMS data is switched off. Switch it on in System Settings to see it here.',
+} as const;
+
 /* Reads of a whole list (allTracks): rows per call, and the most calls one read may make. */
 export const LMS_FULL_PAGE_SIZE = 200;
 export const LMS_FULL_PAGES_MAX = 10;

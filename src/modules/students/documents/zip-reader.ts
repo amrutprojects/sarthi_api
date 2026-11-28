@@ -3,6 +3,12 @@ import { DOCUMENTS } from '../student.constants';
 
 export class ZipFormatError extends Error {}
 
+/* Plain sentences for the person who uploaded the ZIP (shown as the upload's error). */
+const REMAKE = 'Create the ZIP again and upload it.';
+const NOT_A_ZIP = `The documents file is not a valid ZIP file. ${REMAKE}`;
+const UNSAFE_HINT = 'Put the files in plain folders without ".." or a leading "/", create the ZIP again and upload it.';
+const UNREADABLE = `The documents ZIP could not be read: it may be damaged or have an unsafe file name. ${UNSAFE_HINT}`;
+
 export interface ZipLimits {
   maxFiles: number;
   /* Per file, enforced on the actual decompressed bytes, not the size the archive claims. */
@@ -87,7 +93,7 @@ const ignored = (p: string) =>
 const open = (file: string) =>
   new Promise<ZipFile>((resolve, reject) =>
     yauzl.open(file, { lazyEntries: true, autoClose: true, strictFileNames: false, validateEntrySizes: true }, (err, zip) =>
-      err || !zip ? reject(new ZipFormatError('The documents file is not a valid ZIP archive')) : resolve(zip),
+      err || !zip ? reject(new ZipFormatError(NOT_A_ZIP)) : resolve(zip),
     ),
   );
 
@@ -96,7 +102,7 @@ function readEntry(zip: ZipFile, entry: Entry, maxBytes: number): Promise<{ data
   return new Promise((resolve, reject) => {
     if (entry.uncompressedSize > maxBytes) return resolve({ data: null, bytes: 0 });
     zip.openReadStream(entry, (err, stream) => {
-      if (err || !stream) return reject(new ZipFormatError(`Cannot read ${entry.fileName}`));
+      if (err || !stream) return reject(new ZipFormatError(`The file ${entry.fileName} in the documents ZIP could not be read. ${REMAKE}`));
       const chunks: Buffer[] = [];
       let bytes = 0;
       stream.on('data', (c: Buffer) => {
@@ -109,7 +115,7 @@ function readEntry(zip: ZipFile, entry: Entry, maxBytes: number): Promise<{ data
         chunks.push(c);
       });
       stream.on('end', () => resolve({ data: Buffer.concat(chunks), bytes }));
-      stream.on('error', () => reject(new ZipFormatError(`Corrupt entry ${entry.fileName}`)));
+      stream.on('error', () => reject(new ZipFormatError(`The file ${entry.fileName} in the documents ZIP is damaged. ${REMAKE}`)));
     });
   });
 }
@@ -127,23 +133,24 @@ export async function readDocumentsZip(
   return new Promise((resolve, reject) => {
     const fail = (e: unknown) => {
       zip.close();
-      reject(e instanceof ZipFormatError ? e : new ZipFormatError((e as Error).message));
+      reject(e);
     };
-    zip.on('error', fail);
+    /* The ZIP library's own wording ("invalid relative path", …) is technical: the person gets a plain sentence. */
+    zip.on('error', () => fail(new ZipFormatError(UNREADABLE)));
     zip.on('end', () => resolve({ skipped }));
     zip.on('entry', (entry: Entry) => {
       (async () => {
         const p = entry.fileName.replace(/\\/g, '/');
         if (p.endsWith('/')) return; // directory
-        if (unsafePath(p)) throw new ZipFormatError(`Unsafe path in archive: ${p}`);
+        if (unsafePath(p)) throw new ZipFormatError(`The documents ZIP has an unsafe file name (${p}). ${UNSAFE_HINT}`);
         if (ignored(p)) {
           skipped.push(p);
           return;
         }
-        if (++files > limits.maxFiles) throw new ZipFormatError(`The archive has more than ${limits.maxFiles} files`);
+        if (++files > limits.maxFiles) throw new ZipFormatError(`The documents ZIP has more than ${limits.maxFiles} files. Split it into smaller ZIP files and upload each one.`);
         const { data, bytes } = await readEntry(zip, entry, limits.maxFileBytes);
         total += data ? data.length : Math.max(bytes, entry.uncompressedSize);
-        if (total > limits.maxTotalBytes) throw new ZipFormatError('The archive expands beyond the allowed total size');
+        if (total > limits.maxTotalBytes) throw new ZipFormatError('The documents ZIP is too large once unpacked. Split it into smaller ZIP files and upload each one.');
         await onDocument({ path: p, ...locate(p), data, tooLarge: !data });
       })().then(() => zip.readEntry(), fail);
     });

@@ -1422,8 +1422,8 @@ describe('Contact district offices, one entry at a time', () => {
   it('refuses half a District Coordinator name, a blank or over-long half, or a plain string (422 on collectorName)', async () => {
     const o = await make({ districtId: d.Akola.id, collectorName: FULL.collectorName });
     const cases: [unknown, string, string][] = [
-      [{ mr: 'फक्त मराठी' }, 'body.collectorName.en', 'Required'],
-      [{ en: 'English only' }, 'body.collectorName.mr', 'Required'],
+      [{ mr: 'फक्त मराठी' }, 'body.collectorName.en', 'Collector name (English) is required.'],
+      [{ en: 'English only' }, 'body.collectorName.mr', 'Collector name (Marathi) is required.'],
       [{ mr: 'बीड समन्वयक', en: '   ' }, 'body.collectorName.en', 'District Coordinator (English) is required'],
       [{ mr: '', en: 'Collector Beed' }, 'body.collectorName.mr', 'District Coordinator (Marathi) is required'],
       [
@@ -1431,7 +1431,7 @@ describe('Contact district offices, one entry at a time', () => {
         'body.collectorName.mr',
         'District Coordinator (Marathi) must be at most 150 characters',
       ],
-      ['Collector Beed', 'body.collectorName', 'Expected object, received string'],
+      ['Collector Beed', 'body.collectorName', 'Collector name is not in the right format. Check it and try again.'],
     ];
     for (const [collectorName, field, message] of cases) {
       for (const [call, res] of [

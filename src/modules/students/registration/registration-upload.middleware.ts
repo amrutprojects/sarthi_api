@@ -4,6 +4,7 @@ import path from 'path';
 import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import { AppError } from '../../../shared/errors/app-error';
+import { uploadErrorMessage } from '../../../shared/http/upload-errors';
 import { DOCUMENT_FILE_MAX_MB, documentFileRule, UPLOAD_FILE_MAX_MB } from '../documents/file-type';
 
 const MB = 1024 * 1024;
@@ -28,8 +29,8 @@ export function receiveRegistrationUpload(req: Request, res: Response, next: Nex
     res.on('close', () => files.forEach((f) => fs.rm(f.path, { force: true }, () => undefined)));
     if (err instanceof multer.MulterError) {
       if (err.code === 'LIMIT_FILE_SIZE')
-        return next(AppError.validation([{ field: `files.${err.field}`, message: `File is larger than ${documentFileRule(err.field ?? '').maxMb} MB` }]));
-      return next(AppError.badRequest(err.message));
+        return next(AppError.validation([{ field: `files.${err.field}`, message: `The file is larger than ${documentFileRule(err.field ?? '').maxMb} MB. Choose a smaller file and try again.` }]));
+      return next(AppError.badRequest(uploadErrorMessage(err)));
     }
     if (err) return next(err as Error);
     next();

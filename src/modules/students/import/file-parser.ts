@@ -41,9 +41,9 @@ function detectType(buf: Buffer): 'xlsx' | 'csv' {
   try {
     new TextDecoder('utf-8', { fatal: true }).decode(buf);
   } catch {
-    throw new ImportFileError('The file is neither an XLSX workbook nor UTF-8 encoded CSV');
+    throw new ImportFileError('The file is not an Excel (XLSX) file or a UTF-8 CSV file. Save it as XLSX, or as CSV UTF-8, and upload it again.');
   }
-  if (buf.subarray(0, 4096).includes(0)) throw new ImportFileError('The file contains binary data and is not CSV');
+  if (buf.subarray(0, 4096).includes(0)) throw new ImportFileError('The file is not a readable CSV file. Save it as XLSX, or as CSV UTF-8, and upload it again.');
   return 'csv';
 }
 
@@ -85,17 +85,22 @@ async function readTable(buf: Buffer): Promise<string[][]> {
         bom: true,
       }) as string[][];
     } catch (e) {
-      throw new ImportFileError(`The CSV file could not be read: ${(e as Error).message}`);
+      /* The parser's own wording is technical; only the line number is passed on, to help find the problem. */
+      const line = (e as { lines?: unknown }).lines;
+      const where = typeof line === 'number' && line > 0 ? ` near line ${line}` : '';
+      throw new ImportFileError(
+        `The CSV file could not be read${where}. Check that every value with a comma or a quote is in double quotes, save the file again and upload it.`,
+      );
     }
   }
   const wb = new ExcelJS.Workbook();
   try {
     await wb.xlsx.load(buf as unknown as ArrayBuffer);
   } catch {
-    throw new ImportFileError('The XLSX workbook could not be read');
+    throw new ImportFileError('The Excel file could not be read. Open it in Excel, save it again as XLSX and upload it.');
   }
   const ws = wb.worksheets[0];
-  if (!ws) throw new ImportFileError('The workbook has no sheet');
+  if (!ws) throw new ImportFileError('The Excel file has no sheet. Put the student data on the first sheet and upload it again.');
   const out: string[][] = [];
   ws.eachRow({ includeEmpty: false }, (row) => {
     const vals: string[] = [];
@@ -114,13 +119,13 @@ async function readTable(buf: Buffer): Promise<string[][]> {
  * columns the specification ignores, which are only listed.
  */
 export async function parseImportFile(buf: Buffer, maxRows: number): Promise<ParsedFile> {
-  if (!buf.length) throw new ImportFileError('The file is empty');
+  if (!buf.length) throw new ImportFileError('The file is empty. Add the student data and upload it again.');
   const table = await readTable(buf);
-  if (!table.length) throw new ImportFileError('The file has no header row');
+  if (!table.length) throw new ImportFileError('The file has no header row. Put the column names in the first row and upload it again.');
   const header = table[0].map((h) => String(h ?? ''));
   const dataRows = table.slice(1);
-  if (!dataRows.length) throw new ImportFileError('The file has a header row but no data rows');
-  if (dataRows.length > maxRows) throw new ImportFileError(`The file has ${dataRows.length} rows; the limit is ${maxRows}`);
+  if (!dataRows.length) throw new ImportFileError('The file has a header row but no data rows. Add at least one student below the header and upload it again.');
+  if (dataRows.length > maxRows) throw new ImportFileError(`The file has ${dataRows.length} rows; the limit is ${maxRows}. Split it into smaller files and upload each one.`);
 
   const mapping: Record<string, string> = {};
   const indexOf: Record<string, number> = {};
