@@ -36,6 +36,11 @@ export const lmsLiveSessionsQuery = z.object({
   date: isoDate.optional(),
   centreCode: code.optional(),
   batchCode: code.optional(),
+  /*
+   * The class session's own mode. A HYBRID batch's sessions are each OFFLINE or ONLINE (decision 28 Nov 2026), so this
+   * filter stays binary and refuses HYBRID. Batch-level LMS values (a batch's deliveryMode) may be HYBRID and pass
+   * through unchanged.
+   */
   deliveryMode: z.enum(['OFFLINE', 'ONLINE']).optional(),
 });
 

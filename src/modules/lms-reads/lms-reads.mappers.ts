@@ -331,6 +331,7 @@ export interface LmsBatch {
   trackCode: string | null;
   startDate: string | null;
   endDate: string | null;
+  /* The batch mode as the LMS sends it: OFFLINE, ONLINE or HYBRID, passed through unchanged. */
   deliveryMode: string | null;
   status: string;
   capacity: number | null;

@@ -76,11 +76,15 @@ services), so the shapes are new: the LMS wire fields in camelCase, with these c
 - **District** `{ entityCode, code, nameEn, nameMr, divisionCode, divisionName, status, isActive, updatedAt }` (from
   `district_code`, `name_en`, `name_mr`).
 - **Batch** `{ id, code, entityCode, courseCode, centreCode, centreName, trackCode, startDate, endDate, deliveryMode,
-  status, capacity, learnersEnrolled, learnersActive, learnersCompleted, learnersWithdrawn, updatedAt }`.
+  status, capacity, learnersEnrolled, learnersActive, learnersCompleted, learnersWithdrawn, updatedAt }`. `deliveryMode`
+  is the batch mode, passed through unchanged: `OFFLINE`, `ONLINE` or `HYBRID` (28 Nov 2026; the Batch Master's
+  `BLENDED` is the same mode and both are shown as "Hybrid").
 - **Session** `{ id, batchCode, centreCode, entityCode, title, moduleNo, startsAt, endsAt, deliveryMode, attendanceMode,
   status, trainerCode, attendance: { present, late, absent, excused }, updatedAt }`.
 - **Live sessions** `{ asOf, date, items: [{ id, batchCode, centreCode, deliveryMode, trainerCode, trainerName, topic,
   startsAt, endsAt, status, inProgress, enrolled, present, late }] }` (the LMS-internal `lms_entity_id` is dropped).
+  Session and live-session `deliveryMode` is the class session's own mode, `OFFLINE` or `ONLINE`; a hybrid batch's
+  sessions are each one of the two, so the `/live-sessions` `deliveryMode` filter refuses `HYBRID` (422).
 - **Course** `{ code, entityCode, status }`. The batches and trainers the LMS's catalogue sends beside the courses are dropped.
 - **Curriculum** `{ courseCode, entityCode, title, languages, versionNo, publishedAt, modules: [{ moduleNo, trackCode, title,
   mandatory, hours: { core, trainingMin, trainingMax }, units: [{ code, title, lessons: [{ title, type, required }] }],

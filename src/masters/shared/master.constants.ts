@@ -3,7 +3,10 @@
  * so adding a value means a migration as well as a change here.
  */
 
-/* Batch Master (F-ADM-30-06 / F-LMS-12-11). */
+/*
+ * Batch Master (F-ADM-30-06 / F-LMS-12-11). BLENDED is the same mode as the LMS's HYBRID (user decision 28 Nov 2026):
+ * the stored value stays BLENDED and users see it as "Hybrid".
+ */
 export const DELIVERY_MODES = ['OFFLINE', 'ONLINE', 'BLENDED'] as const;
 export type DeliveryMode = (typeof DELIVERY_MODES)[number];
 

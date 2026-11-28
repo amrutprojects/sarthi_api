@@ -15,7 +15,7 @@ import {
   LmsTrackDto,
 } from '../../../src/modules/lms-reads/lms-reads.openapi';
 import { envelope, pagedEnvelope } from '../../../src/shared/openapi/registry';
-import { FAKE_LMS_KEY, startFakeLmsReads, type FakeLmsReads } from '../../helpers/fake-lms-reads';
+import { FAKE_DATA, FAKE_LMS_KEY, startFakeLmsReads, type FakeLmsReads } from '../../helpers/fake-lms-reads';
 import { actorWith, API, AppDataSource, auth, request, setupTestApp, superAdmin, teardownTestApp } from '../../helpers/test-app';
 
 /*
@@ -57,6 +57,7 @@ beforeEach(() => {
   lmsReadsService.clearCache();
   lms.mode = 'ok';
   lms.calls = [];
+  lms.batchItems = undefined;
 });
 
 const get = (path: string, token = admin) => request(app).get(`${API}/lms-reads${path}`).set(auth(token));
@@ -154,6 +155,14 @@ describe('reads from the LMS', () => {
     expect(lms.calls[0].query).toEqual({ page: '2', page_size: '5', entity_code: 'SBX-08', updated_since: '2026-11-01T00:00:00Z' });
   });
 
+  it('passes a HYBRID batch mode from the LMS through unchanged', async () => {
+    lms.batchItems = [{ ...FAKE_DATA.batch, batch_code: 'NAG-01-H1', delivery_mode: 'HYBRID' }];
+    const res = await get('/batches');
+    expect(res.status).toBe(200);
+    check(pagedEnvelope(LmsBatchDto), res.body);
+    expect(res.body.data[0]).toMatchObject({ code: 'NAG-01-H1', deliveryMode: 'HYBRID' });
+  });
+
   it('centres, sessions, trainers in the documented shapes', async () => {
     const centres = await get('/centres');
     check(pagedEnvelope(LmsCentreDto), centres.body);
@@ -215,7 +224,9 @@ describe('reads from the LMS', () => {
     expect((await get('/batches?limit=1000')).status).toBe(422);
     expect((await get('/batches?updatedSince=yesterday')).status).toBe(422);
     expect((await get('/attendance?dateFrom=2026-11-21&dateTo=2026-11-01')).status).toBe(422);
+    /* The live-sessions filter is the class session's mode, which is never HYBRID. */
     expect((await get('/live-sessions?deliveryMode=HYBRID')).status).toBe(422);
+    expect((await get('/live-sessions?deliveryMode=BLENDED')).status).toBe(422);
     expect(lms.calls).toHaveLength(0);
   });
 });

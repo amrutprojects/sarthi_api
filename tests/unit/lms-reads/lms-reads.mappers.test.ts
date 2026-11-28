@@ -227,6 +227,10 @@ describe('lms-reads mappers', () => {
     expect(mapBatch({ capacity: 'x', learners_enrolled: 'y' })).toMatchObject({ capacity: null, learnersEnrolled: 0, code: '' });
   });
 
+  it('passes a HYBRID batch mode through unchanged', () => {
+    expect(mapBatch({ batch_code: 'B-H', delivery_mode: 'HYBRID' })).toMatchObject({ code: 'B-H', deliveryMode: 'HYBRID' });
+  });
+
   it('maps a class session with its attendance counts', () => {
     expect(
       mapSession({
