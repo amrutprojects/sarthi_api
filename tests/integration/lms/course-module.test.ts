@@ -51,7 +51,7 @@ beforeAll(async () => {
   viewer = await actorWith(['lms-course-modules.view']);
   nobody = await actorWith(['lms-courses.view']);
   variantViewer = await actorWith(['lms-track-variants.view']);
-  const entity = await request(app).post(`${API}/lms/entities`).set(auth(admin.token)).send({ name: 'Amrut Kalash', code: 'AMK', defaultLanguage: 'en' });
+  const entity = await request(app).post(`${API}/lms/entities`).set(auth(admin.token)).send({ name: 'Sarthi', code: 'AMK', defaultLanguage: 'en' });
   entityId = entity.body.data.id;
   full = await makeCourse('FULL', 'Alpha Course');
   custom = await makeCourse('CUSTOM', 'Bravo Course');
@@ -442,7 +442,7 @@ describe('Module Master — delete and restore', () => {
       expect(detail.body.data.references).toEqual([{ label: '2 track variants', count: 2 }]);
       const del = await request(app).delete(`${BASE}/${m.id}`).set(auth(admin.token));
       expect(del.status).toBe(409);
-      expect(del.body.message).toMatch(/2 track variants reference it/);
+      expect(del.body.message).toMatch(/associated with existing track variants \(2\)/);
     } finally {
       COURSE_MODULE_REFERENCES.splice(COURSE_MODULE_REFERENCES.indexOf(stub), 1);
     }

@@ -17,6 +17,7 @@ export const HTTP_STATUS = {
   UNPROCESSABLE_ENTITY: 422,
   TOO_MANY_REQUESTS: 429,
   INTERNAL_SERVER_ERROR: 500,
+  BAD_GATEWAY: 502,
   SERVICE_UNAVAILABLE: 503,
 } as const;
 
@@ -35,6 +36,8 @@ export const ERROR_CODES = {
   NOT_FOUND: 'NOT_FOUND',
   ROUTE_NOT_FOUND: 'ROUTE_NOT_FOUND',
   CONFLICT: 'CONFLICT',
+  /* A delete refused because other records still use the record (shared/dependencies). */
+  HAS_DEPENDENCIES: 'HAS_DEPENDENCIES',
   IDEMPOTENCY_KEY_REUSED: 'IDEMPOTENCY_KEY_REUSED',
   IDEMPOTENCY_IN_PROGRESS: 'IDEMPOTENCY_IN_PROGRESS',
   PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
@@ -82,6 +85,7 @@ export const RESPONSE_MESSAGES = {
 
   TOO_MANY_REQUESTS: 'Too many requests in a short time. Wait a minute and try again.',
   TOO_MANY_LOGIN_ATTEMPTS: 'Too many sign-in attempts. Wait a few minutes and try again.',
+  BAD_GATEWAY: 'Another service did not answer. Try again in a few minutes.',
   SERVICE_UNAVAILABLE: 'This service is not available right now. Try again in a few minutes.',
   SERVICE_HEALTHY: 'Service healthy',
   SERVICE_NOT_READY: 'Service not ready',
@@ -115,6 +119,7 @@ export const STATUS_MESSAGES: Record<HttpStatus, string> = {
   [HTTP_STATUS.UNPROCESSABLE_ENTITY]: RESPONSE_MESSAGES.VALIDATION_FAILED,
   [HTTP_STATUS.TOO_MANY_REQUESTS]: RESPONSE_MESSAGES.TOO_MANY_REQUESTS,
   [HTTP_STATUS.INTERNAL_SERVER_ERROR]: RESPONSE_MESSAGES.INTERNAL_SERVER_ERROR,
+  [HTTP_STATUS.BAD_GATEWAY]: RESPONSE_MESSAGES.BAD_GATEWAY,
   [HTTP_STATUS.SERVICE_UNAVAILABLE]: RESPONSE_MESSAGES.SERVICE_UNAVAILABLE,
 };
 

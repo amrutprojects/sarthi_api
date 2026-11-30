@@ -18,6 +18,7 @@ import { lmsReferenceRouter } from './modules/lms-access/lms-reference.routes';
 import { lmsSyncRouter } from './modules/lms-sync/lms-sync.routes';
 import { lmsReadsRouter } from './modules/lms-reads/lms-reads.routes';
 import { attendanceReportsRouter } from './modules/attendance-reports/attendance-reports.routes';
+import { ippApprovalsRouter } from './modules/ipp-approvals/ipp-approvals.routes';
 import {
   cmsRouter,
   publicContactRouter,
@@ -49,6 +50,7 @@ import { lmsReadsService } from './modules/lms-reads';
 import { trackListService } from './modules/lms-tracks';
 import { apiKeyRouter } from './modules/api-keys/api-key.routes';
 import { lmsIntegrationStudentRouter, lmsReviewRouter } from './modules/students/lms-integration/lms-integration.routes';
+import { dependencyRouter } from './shared/dependencies/dependency.routes';
 
 /* The track list follows the LMS through the lms-reads client (only while DYNAMIC_MODULES_ENABLED is on). */
 trackListService.connect({ version: () => lmsReadsService.cacheVersion(), read: () => lmsReadsService.allTracks() });
@@ -77,7 +79,11 @@ apiRouter.use('/lms-integration-reviews', lmsReviewRouter);
 apiRouter.use('/lms-reads', lmsReadsRouter);
 /* M3: attendance reports by division, district, centre and batch, read from the LMS (src/modules/attendance-reports). */
 apiRouter.use('/attendance-reports', attendanceReportsRouter);
+/* Approval of the student forms of IPP (src/modules/ipp-approvals). */
+apiRouter.use('/ipp-approvals', ippApprovalsRouter);
 for (const d of Object.values(MASTERS)) apiRouter.use(`/${d.path}`, masterRouter(d));
+/* What still uses a record, asked before a delete (src/shared/dependencies); every delete checks it again itself. */
+apiRouter.use('/dependencies', dependencyRouter);
 
 /* CMS content, geography masters and the Masters group. Every route under /cms requires a session (see src/cms/index.ts). */
 apiRouter.use('/cms', cmsRouter);
@@ -101,6 +107,8 @@ apiRouter.use('/public/apply', publicApplyRouter);
  * authenticates its caller by request signature.
  */
 export const integrationRouter = Router();
+/* Calls of IPP, at /integration/v1/ipp: mounted by app.ts on its own, with its own body limit. */
+export { ippIntegrationRouter } from './modules/ipp-approvals/ipp-integration.routes';
 integrationRouter.use('/lms', lmsIntegrationRouter);
 integrationRouter.use('/reference', lmsReferenceRouter);
 apiRouter.use('/public/hero', publicHeroRouter);
