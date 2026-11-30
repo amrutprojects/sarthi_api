@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { documentEndpoint, envelope, pagedEnvelope, registry } from '../../shared/openapi/registry';
 import { P } from '../roles-permissions';
-import { DECIDE_PERMISSIONS, DECISION_ACTIONS, EVENTS, STAGES } from './ipp-approvals.constants';
+import { BATCH_STATUSES, DECIDE_PERMISSIONS, DECISION_ACTIONS, EVENTS, STAGES } from './ipp-approvals.constants';
 import {
   approveBatchSchema,
   approveManySchema,
@@ -140,6 +140,9 @@ export const IppBatchDto = registry.register(
       technology: z.string().nullable(),
       sentBy: z.string().nullable(),
       receivedAt: ts,
+      status: z.enum(BATCH_STATUSES).describe('As IPP sends it: the Auditor of IPP starts and ends the batch'),
+      startedAt: ts.nullable(),
+      endedAt: ts.nullable(),
       students: count.describe('Applications the user sees'),
       stages: perStage,
       toDecide: count,
@@ -185,6 +188,20 @@ export const IppDashboardDto = registry.register(
       courses: z
         .array(z.object({ name: z.string(), applications: count, enrolled: count.describe('Final approved') }).strict())
         .describe("By the batch's technology, most enrolled first"),
+      open: z
+        .object({
+          received: count,
+          auditorApproved: count,
+          divisionApproved: count,
+          coepApproved: count,
+          finalApproved: count,
+          inTraining: count,
+          batches: count,
+          ongoing: count,
+          ended: count,
+        })
+        .strict()
+        .describe('Of each figure, how many the user may open: the list behind it shows only these'),
     })
     .strict(),
 );

@@ -95,7 +95,7 @@ class IppApprovalsService {
   async dashboard(auth: AuthUser): Promise<DashboardRow & { districts: { id: string; name: string }[] | null }> {
     const { access } = await this.access(auth);
     const districts = limitedToDistricts(access) ? await repository.districtsOf(auth.id) : null;
-    return { districts, ...(await dashboardFigures(districts ? districts.map((d) => d.id) : null)) };
+    return { districts, ...(await dashboardFigures(access, districts ? districts.map((d) => d.id) : null)) };
   }
 
   async listApplications(auth: AuthUser, q: ListApplicationsQuery): Promise<Paginated<ApplicationRowDto>> {

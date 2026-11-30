@@ -43,7 +43,7 @@ Officer, With COEP, With Head Office, With Super Admin, Final approved.
 | | Permission | |
 |---|---|---|
 | `GET /summary` | `ipp-approvals.view` | `{ stages: Stage[] (the ones I decide), districts: { id, name }[] \| null (null = not limited), headOfficeEnabled, toDecide, sentBack (waiting for me after a rejection), counts: Record<Stage, number> (of what I see), views: { TO_DECIDE, SENT_ON, SENT_BACK, ALL } (how many each list holds) }` |
-| `GET /dashboard` | `ipp-approvals.view` | Counts only, no person: `{ districts: { id, name }[] \| null (a Divisional Officer's; null = the whole programme), pipeline: { received, auditorApproved, divisionApproved, coepApproved, finalApproved } (where the forms are now), batches: { total, ongoing, ended } (as IPP sends the batch: the Auditor starts it once every student is final approved, then ends it), inTraining (final approved in an ongoing batch), courses: { name, applications, enrolled }[] (by the batch's technology; enrolled = final approved) }`. The Head Office and the COEP read the whole programme here; attendance, assessments, certification and placement are not recorded |
+| `GET /dashboard` | `ipp-approvals.view` | Counts only, no person: `{ districts: { id, name }[] \| null (a Divisional Officer's; null = the whole programme), pipeline: { received, auditorApproved, divisionApproved, coepApproved, finalApproved } (where the forms are now), batches: { total, ongoing, ended } (as IPP sends the batch: the Auditor starts it once every student is final approved, then ends it), inTraining (final approved in an ongoing batch), courses: { name, applications, enrolled }[] (by the batch's technology; enrolled = final approved), open: { received, auditorApproved, divisionApproved, coepApproved, finalApproved, inTraining, batches, ongoing, ended } (of each figure, how many the user may open: the list behind it shows only these, e.g. a Head Officer sees a form once it reaches the final level) }`. The Head Office and the COEP read the whole programme here; attendance, assessments, certification and placement are not recorded |
 | `GET /applications` | view | list (below) |
 | `GET /applications/:id` | view | detail (below) |
 | `GET /applications/:id/documents/:code` | view | the file, fetched from IPP and streamed (`private, no-store`, nosniff, attachment); 404 no file; 502 `IPP_UNAVAILABLE`; audited |
@@ -63,9 +63,12 @@ Officer, With COEP, With Head Office, With Super Admin, Final approved.
 
 Not configured (`IPP_LINK_ENABLED` off): reading and deciding work, decisions wait; documents answer 503 `LINK_NOT_CONFIGURED`.
 
-**List** `GET /applications?page&limit (≤100)&search&view&stage&batchId&districtId&sortBy=stageUpdatedAt|name|registrationId&sortOrder`
+**List** `GET /applications?page&limit (≤100)&search&view&stage&past&batchStatus&course&batchId&districtId&sortBy=stageUpdatedAt|name|registrationId&sortOrder`
 `view` = `TO_DECIDE` (default; mine to decide now) · `SENT_ON` (I can see it and it is above my levels, APPROVED included) · `SENT_BACK` (below my
-levels, last moved by a rejection) · `ALL`. `search` = name, registration id, mobile or email.
+levels, last moved by a rejection) · `ALL`. `search` = name, registration id, mobile or email. The dashboard's figures open these lists:
+`past` = `AUDITOR|DIVISION|COEP` (the forms past that level now, wherever they are after it: the approval pipeline), `batchStatus` =
+`NOT_STARTED|ONGOING|ENDED` (the status of the form's batch), `course` = the batch's technology as the dashboard names it (exact; `Course not
+set` without one).
 
 ```ts
 interface ApplicationRow {
@@ -97,8 +100,9 @@ interface BatchRow {
 }
 ```
 
-`GET /batches?page&limit&search (code, name, centre)&districtId&sortBy=receivedAt|name&sortOrder`; a batch is seen when one of its applications is;
-`students` and `stages` count the applications the user sees.
+`GET /batches?page&limit&search (code, name, centre)&status=NOT_STARTED|ONGOING|ENDED&districtId&sortBy=receivedAt|name&sortOrder`; a batch is
+seen when one of its applications is; `students` and `stages` count the applications the user sees; `status`, `startedAt`, `endedAt` as IPP
+sends them (the Auditor of IPP starts and ends the batch).
 
 ## How the rules are read
 

@@ -2,7 +2,7 @@ import type { EntityManager } from 'typeorm';
 import { AppDataSource } from '../../config/database.config';
 import { likePattern } from '../../shared/utils/pagination';
 import { aboveSql, belowSql, canDecideSql, SqlParams, visibleSql, type IppAccess } from './ipp-access';
-import { STAGES, type IppEvent, type Level, type Stage } from './ipp-approvals.constants';
+import { STAGES, stagesPast, type BatchStatus, type IppEvent, type Level, type Stage } from './ipp-approvals.constants';
 import type { SnapshotDocument, SnapshotEdit, SnapshotField } from './ipp-approvals.entity';
 import { APPLICATION_VIEWS, type ApplicationView, type ListApplicationsQuery, type ListBatchesQuery } from './ipp-approvals.validation';
 
@@ -72,6 +72,9 @@ export interface BatchListRow {
   technologyName: string | null;
   sentBy: string | null;
   receivedAt: Date;
+  status: BatchStatus;
+  startedAt: Date | null;
+  endedAt: Date | null;
   students: number;
   toDecide: number;
   stages: Record<Stage, number>;
@@ -81,6 +84,9 @@ const FROM = `
   FROM "ipp_applications" a
   JOIN "ipp_batches" b ON b."id" = a."batchId"
   JOIN "districts" d ON d."id" = b."districtId"`;
+
+/* The course of a form: its batch's technology, as the dashboards group it (GET /applications?course=…). Over ipp_batches `b`. */
+const COURSE = `coalesce(nullif(btrim(b."technologyName"), ''), 'Course not set')`;
 
 /*
  * The level the form is at decided it before (approved it and it came back after a rejection, or rejected it): approving it
@@ -123,6 +129,9 @@ class IppApprovalsRepository {
     const p = new SqlParams();
     const where = [viewSql(access, q.view, p)];
     if (q.stage) where.push(`a."stage" = ${p.add(q.stage)}`);
+    if (q.past) where.push(`a."stage" = ANY(${p.add(stagesPast(q.past))}::varchar[])`);
+    if (q.batchStatus) where.push(`b."status" = ${p.add(q.batchStatus)}`);
+    if (q.course) where.push(`${COURSE} = ${p.add(q.course)}`);
     if (q.batchId) where.push(`a."batchId" = ${p.add(q.batchId)}::uuid`);
     if (q.districtId) where.push(`b."districtId" = ${p.add(q.districtId)}::uuid`);
     if (q.search) {
@@ -211,12 +220,13 @@ class IppApprovalsRepository {
   private static readonly BATCH = `
     b."id", b."code", b."name", b."size", d."id" AS "districtId", d."name" AS "districtName", b."centreCode", b."centreName",
     to_char(b."startDate", 'YYYY-MM-DD') AS "startDate", to_char(b."endDate", 'YYYY-MM-DD') AS "endDate", b."deliveryMode",
-    b."technologyName", b."sentBy", b."receivedAt", x."students", x."toDecide", x."stages"`;
+    b."technologyName", b."sentBy", b."receivedAt", b."status", b."startedAt", b."endedAt", x."students", x."toDecide", x."stages"`;
 
   async listBatches(access: IppAccess, q: ListBatchesQuery): Promise<{ items: BatchListRow[]; total: number }> {
     const p = new SqlParams();
     const from = this.batchesSql(access, p);
     const where = ['true'];
+    if (q.status) where.push(`b."status" = ${p.add(q.status)}`);
     if (q.districtId) where.push(`b."districtId" = ${p.add(q.districtId)}::uuid`);
     if (q.search) {
       const term = p.add(likePattern(q.search));
@@ -294,7 +304,14 @@ export interface DashboardRow {
   batches: { total: number; ongoing: number; ended: number };
   inTraining: number;
   courses: { name: string; applications: number; enrolled: number }[];
+  /*
+   * Of each figure, how many the user may open (the list behind it shows only these): all of them, but for a level that
+   * sees the forms only from where they reach it (a Head Officer does not see a form still with the Divisional Officer).
+   */
+  open: DashboardRow['pipeline'] & { inTraining: number; batches: number; ongoing: number; ended: number };
 }
+
+type FormFigure = keyof DashboardRow['pipeline'] | 'inTraining';
 
 /*
  * The figures of the dashboards, over every application, or those of the given districts (a Divisional Officer's). Counts
@@ -302,37 +319,72 @@ export interface DashboardRow {
  * (a form sent back counts at the level it is at again). A batch is ongoing from when the Auditor of IPP started it until
  * they end it (ipp_batches.status, as IPP sends it).
  */
-export async function dashboardFigures(districtIds: readonly string[] | null): Promise<DashboardRow> {
+export async function dashboardFigures(access: IppAccess, districtIds: readonly string[] | null): Promise<DashboardRow> {
   /* Each query its own parameters: a query is sent exactly the ones it uses. */
   const inScope = (p: SqlParams) => (districtIds ? `b."districtId" = ANY(${p.add(districtIds)}::uuid[])` : 'true');
   const ongoing = `b."status" = 'ONGOING'`;
-  const course = `coalesce(nullif(btrim(b."technologyName"), ''), 'Course not set')`;
+  const ended = `b."status" = 'ENDED'`;
   const query = <T>(build: (p: SqlParams) => string): Promise<T[]> => {
     const p = new SqlParams();
     return AppDataSource.query(build(p), p.values);
   };
-  const [[pipeline], [batches], courses] = await Promise.all([
-    query<DashboardRow['pipeline'] & { inTraining: number }>(
-      (p) => `SELECT count(*)::int AS "received",
-              count(*) FILTER (WHERE a."stage" <> 'AUDITOR')::int AS "auditorApproved",
-              count(*) FILTER (WHERE a."stage" IN ('COEP', 'HEAD_OFFICE', 'SUPER_ADMIN', 'APPROVED'))::int AS "divisionApproved",
-              count(*) FILTER (WHERE a."stage" IN ('HEAD_OFFICE', 'SUPER_ADMIN', 'APPROVED'))::int AS "coepApproved",
-              count(*) FILTER (WHERE a."stage" = 'APPROVED')::int AS "finalApproved",
-              count(*) FILTER (WHERE a."stage" = 'APPROVED' AND ${ongoing})::int AS "inTraining"
-         ${FROM} WHERE ${inScope(p)}`,
-    ),
-    query<DashboardRow['batches']>(
-      (p) =>
-        `SELECT count(*)::int AS "total", count(*) FILTER (WHERE ${ongoing})::int AS "ongoing",
-                count(*) FILTER (WHERE b."status" = 'ENDED')::int AS "ended" FROM "ipp_batches" b WHERE ${inScope(p)}`,
-    ),
+  /* Each figure of the forms, as the list behind it filters them (GET /applications?past=…, ?stage=APPROVED&batchStatus=ONGOING). */
+  const inStages = (stages: readonly Stage[]) => `a."stage" IN (${stages.map((s) => `'${s}'`).join(', ')})`;
+  const formFigures: [FormFigure, string][] = [
+    ['received', 'true'],
+    ['auditorApproved', inStages(stagesPast('AUDITOR'))],
+    ['divisionApproved', inStages(stagesPast('DIVISION'))],
+    ['coepApproved', inStages(stagesPast('COEP'))],
+    ['finalApproved', `a."stage" = 'APPROVED'`],
+    ['inTraining', `a."stage" = 'APPROVED' AND ${ongoing}`],
+  ];
+  const [[forms], [batches], courses] = await Promise.all([
+    query<Record<FormFigure | `open_${FormFigure}`, number>>((p) => {
+      const seen = visibleSql(access, p);
+      const columns = formFigures.flatMap(([key, when]) => [
+        `count(*) FILTER (WHERE ${when})::int AS "${key}"`,
+        `count(*) FILTER (WHERE ${when} AND ${seen})::int AS "open_${key}"`,
+      ]);
+      return `SELECT ${columns.join(', ')} ${FROM} WHERE ${inScope(p)}`;
+    }),
+    query<DashboardRow['batches'] & { open_batches: number; open_ongoing: number; open_ended: number }>((p) => {
+      /* A batch is seen when one of its forms is (GET /batches). */
+      const seen = `EXISTS (SELECT 1 FROM "ipp_applications" a WHERE a."batchId" = b."id" AND ${visibleSql(access, p)})`;
+      return `SELECT count(*)::int AS "total", count(*) FILTER (WHERE ${ongoing})::int AS "ongoing",
+                count(*) FILTER (WHERE ${ended})::int AS "ended",
+                count(*) FILTER (WHERE ${seen})::int AS "open_batches",
+                count(*) FILTER (WHERE ${ongoing} AND ${seen})::int AS "open_ongoing",
+                count(*) FILTER (WHERE ${ended} AND ${seen})::int AS "open_ended"
+           FROM "ipp_batches" b WHERE ${inScope(p)}`;
+    }),
     query<DashboardRow['courses'][number]>(
-      (p) => `SELECT ${course} AS "name", count(*)::int AS "applications", count(*) FILTER (WHERE a."stage" = 'APPROVED')::int AS "enrolled"
-         ${FROM} WHERE ${inScope(p)} GROUP BY 1 ORDER BY "enrolled" DESC, "applications" DESC, lower(${course})`,
+      (p) => `SELECT ${COURSE} AS "name", count(*)::int AS "applications", count(*) FILTER (WHERE a."stage" = 'APPROVED')::int AS "enrolled"
+         ${FROM} WHERE ${inScope(p)} GROUP BY 1 ORDER BY "enrolled" DESC, "applications" DESC, lower(${COURSE})`,
     ),
   ]);
-  const { inTraining, ...counts } = pipeline;
-  return { pipeline: counts, batches, inTraining, courses };
+  return {
+    pipeline: {
+      received: forms.received,
+      auditorApproved: forms.auditorApproved,
+      divisionApproved: forms.divisionApproved,
+      coepApproved: forms.coepApproved,
+      finalApproved: forms.finalApproved,
+    },
+    batches: { total: batches.total, ongoing: batches.ongoing, ended: batches.ended },
+    inTraining: forms.inTraining,
+    courses,
+    open: {
+      received: forms.open_received,
+      auditorApproved: forms.open_auditorApproved,
+      divisionApproved: forms.open_divisionApproved,
+      coepApproved: forms.open_coepApproved,
+      finalApproved: forms.open_finalApproved,
+      inTraining: forms.open_inTraining,
+      batches: batches.open_batches,
+      ongoing: batches.open_ongoing,
+      ended: batches.open_ended,
+    },
+  };
 }
 
 export const ippApprovalsRepository = new IppApprovalsRepository();

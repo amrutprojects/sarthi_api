@@ -493,7 +493,8 @@ describe('dashboard figures (GET /dashboard)', () => {
     const res = await get(head, '/dashboard');
     expect(res.status).toBe(200);
     check(envelope(IppDashboardDto), res.body);
-    expect(res.body.data).toEqual({
+    const { open: headOpens, ...figures } = res.body.data;
+    expect(figures).toEqual({
       districts: null,
       pipeline: { received: 7, auditorApproved: 6, divisionApproved: 3, coepApproved: 2, finalApproved: 2 },
       /* Running: started and not ended. Not the one that starts later, the one that ended, or one without dates. */
@@ -507,7 +508,37 @@ describe('dashboard figures (GET /dashboard)', () => {
       ],
     });
     /* Counts only: the COEP, the Super Admin and a viewer read the whole programme too. */
-    for (const who of [coep, admin, viewer]) expect((await get(who, '/dashboard')).body.data).toEqual(res.body.data);
+    const all = { received: 7, auditorApproved: 6, divisionApproved: 3, coepApproved: 2, finalApproved: 2, inTraining: 1 };
+    const opens: [TestActor, object][] = [
+      /* What each may open: the Head Officer the forms that reached the final level, the COEP those that reached COEP. */
+      [coep, { received: 3, auditorApproved: 3, divisionApproved: 3, coepApproved: 2, finalApproved: 2, inTraining: 1 }],
+      [admin, all],
+      [viewer, all],
+    ];
+    expect(headOpens).toEqual({
+      ...{ received: 2, auditorApproved: 2, divisionApproved: 2, coepApproved: 2, finalApproved: 2, inTraining: 1 },
+      ...{ batches: 2, ongoing: 1, ended: 1 },
+    });
+    for (const [who, forms] of opens) {
+      const { open, ...theirs } = (await get(who, '/dashboard')).body.data;
+      expect(theirs).toEqual(figures);
+      expect(open).toEqual({ ...forms, batches: who === coep ? 2 : 4, ongoing: 1, ended: 1 });
+    }
+    /* Each figure is what its list holds: the lists the dashboard opens. */
+    expect(await listed(viewer, '&view=ALL&past=AUDITOR')).toHaveLength(6);
+    expect(await listed(viewer, '&view=ALL&past=DIVISION')).toHaveLength(3);
+    expect((await listed(viewer, '&view=ALL&past=COEP')).sort()).toEqual([a1, b1].sort());
+    expect(await listed(viewer, '&view=ALL&stage=APPROVED&batchStatus=ONGOING')).toEqual([a1]);
+    expect((await listed(viewer, `&view=ALL&stage=APPROVED&course=${encodeURIComponent('Cyber Security')}`))).toEqual([b1]);
+    expect(await listed(viewer, `&view=ALL&course=${encodeURIComponent('Course not set')}`)).toHaveLength(1);
+    expect(await listed(head, '&view=ALL&past=AUDITOR')).toHaveLength(2);
+    expect((await get(viewer, '/batches?status=ONGOING')).body.meta.total).toBe(1);
+    expect((await get(viewer, '/batches?status=ENDED')).body.data[0]).toMatchObject({
+      status: 'ENDED',
+      startedAt: `${day(-90)}T04:30:00.000Z`,
+      endedAt: `${day(-1)}T11:30:00.000Z`,
+    });
+    expect((await get(viewer, '/batches?status=NOT_STARTED')).body.meta.total).toBe(2);
 
     /* A Divisional Officer: the figures of their districts. */
     expect((await get(pune, '/dashboard')).body.data).toEqual({
@@ -519,6 +550,8 @@ describe('dashboard figures (GET /dashboard)', () => {
         { name: 'Web Design & Development', applications: 4, enrolled: 1 },
         { name: 'Course not set', applications: 1, enrolled: 0 },
       ],
+      /* Their districts are all they count and all they see. */
+      open: { received: 5, auditorApproved: 5, divisionApproved: 2, coepApproved: 1, finalApproved: 1, inTraining: 1, batches: 3, ongoing: 1, ended: 0 },
     });
     expect((await get(nashik, '/dashboard')).body.data).toMatchObject({
       pipeline: { received: 2, auditorApproved: 1, divisionApproved: 1, coepApproved: 1, finalApproved: 1 },
@@ -536,6 +569,7 @@ describe('dashboard figures (GET /dashboard)', () => {
       batches: { total: 0, ongoing: 0, ended: 0 },
       inTraining: 0,
       courses: [],
+      open: { received: 0, auditorApproved: 0, divisionApproved: 0, coepApproved: 0, finalApproved: 0, inTraining: 0, batches: 0, ongoing: 0, ended: 0 },
     });
     const outsider = await actorWith(['ipp-officers.view']);
     expect((await get(outsider, '/dashboard')).status).toBe(403);
@@ -639,6 +673,13 @@ describe('summary, lists and detail', () => {
     expect(await listed(pune, `&view=ALL&batchId=${batchId}&sortBy=name&sortOrder=ASC`)).toEqual([asha, bina, charu]);
     expect(await listed(pune, `&view=ALL&batchId=${batchId}&sortBy=registrationId&sortOrder=DESC`)).toEqual([bina, asha, charu]);
     expect(await listed(pune, '&view=ALL&stage=COEP')).toEqual([other]);
+    expect(await listed(pune, '&view=ALL&past=DIVISION')).toEqual([other]);
+    expect(await listed(pune, `&view=ALL&past=AUDITOR&batchId=${batchId}`)).toHaveLength(3);
+    expect(await listed(pune, '&view=ALL&past=COEP')).toEqual([]);
+    expect(await listed(pune, `&view=ALL&batchStatus=NOT_STARTED&batchId=${batchId}`)).toHaveLength(3);
+    expect(await listed(pune, '&view=ALL&batchStatus=ONGOING')).toEqual([]);
+    expect(await listed(pune, `&view=ALL&batchId=${batchId}&course=${encodeURIComponent('Web Design & Development')}`)).toHaveLength(3);
+    expect(await listed(pune, `&view=ALL&course=${encodeURIComponent('web design & development')}`)).toEqual([]);
     expect(await listed(pune, `&view=ALL&districtId=${districts.PUN}&search=ASHA beta`)).toEqual([asha]);
     expect(await listed(pune, '&search=900003')).toEqual([bina]);
     expect(await listed(pune, '&search=9000000001')).toEqual([charu]);
@@ -659,7 +700,10 @@ describe('summary, lists and detail', () => {
     });
     expect(page.headers['cache-control']).toBe('private, no-store');
 
-    for (const bad of ['view=MINE', 'stage=NOWHERE', 'batchId=1', 'districtId=x', 'sortBy=email', 'sortOrder=UP', 'limit=101', 'page=0'])
+    for (const bad of [
+      ...['view=MINE', 'stage=NOWHERE', 'batchId=1', 'districtId=x', 'sortBy=email', 'sortOrder=UP', 'limit=101', 'page=0'],
+      ...['past=HEAD_OFFICE', 'past=APPROVED', 'batchStatus=RUNNING', 'course=', `course=${'x'.repeat(201)}`],
+    ])
       expect((await get(pune, `/applications?${bad}`)).status).toBe(422);
   });
 
@@ -705,7 +749,13 @@ describe('summary, lists and detail', () => {
   it('batches: scoped, with the numbers of what I see', async () => {
     const first = wireBatch({ name: 'Alpha', centre: { code: 'CTR-77', name: 'Blue Centre' }, technology: null, start_date: null });
     const [a, b] = await submit(app, first, [wireApplication(), wireApplication()]);
-    const second = wireBatch({ name: 'beta', district: NASHIK, delivery_mode: 'ONLINE' });
+    const second = wireBatch({
+      name: 'beta',
+      district: NASHIK,
+      delivery_mode: 'ONLINE',
+      status: 'ONGOING',
+      started_at: '2026-11-26T04:30:00.000Z',
+    });
     await submit(app, second, [wireApplication()]);
     await approve(pune, a);
 
@@ -725,6 +775,9 @@ describe('summary, lists and detail', () => {
         technology: null,
         sentBy: 'Synthetic Auditor',
         receivedAt: expect.any(String),
+        status: 'NOT_STARTED',
+        startedAt: null,
+        endedAt: null,
         students: 2,
         stages: { AUDITOR: 0, DIVISION: 1, COEP: 1, HEAD_OFFICE: 0, SUPER_ADMIN: 0, APPROVED: 0 },
         toDecide: 1,
@@ -739,6 +792,10 @@ describe('summary, lists and detail', () => {
     expect((await get(viewer, '/batches?search=blue')).body.data).toHaveLength(1);
     expect((await get(viewer, `/batches?search=${second.code}`)).body.meta.total).toBe(1);
     expect((await get(viewer, `/batches?districtId=${districts.NAS}`)).body.data[0].code).toBe(second.code);
+    res = await get(viewer, '/batches?status=ONGOING');
+    expect(res.body.data).toEqual([expect.objectContaining({ code: second.code, status: 'ONGOING', startedAt: '2026-11-26T04:30:00.000Z' })]);
+    expect((await get(viewer, '/batches?status=ENDED')).body.meta.total).toBe(0);
+    expect((await get(viewer, '/batches?status=RUNNING')).status).toBe(422);
     expect(b).toBeTruthy();
   });
 
