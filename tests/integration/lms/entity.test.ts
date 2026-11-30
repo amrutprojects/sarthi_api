@@ -308,7 +308,7 @@ describe('Entity Master — update, selections and status', () => {
 
 describe('Entity Master — listing', () => {
   it('searches name and code, filters by status, centre and track, sorts and pages', async () => {
-    const byName = await request(app).get(BASE).query({ search: 'amrut' }).set(auth(viewer.token));
+    const byName = await request(app).get(BASE).query({ search: 'sarthi' }).set(auth(viewer.token));
     expect(byName.status).toBe(200);
     expect(byName.body.data.map((e: { code: string }) => e.code)).toEqual(['AMK-01']);
     expect(byName.body.data[0].enabledCentres).toHaveLength(2);
