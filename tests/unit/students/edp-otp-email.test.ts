@@ -114,6 +114,61 @@ describe('EDP OTP email: the Sumago logo', () => {
     expect((await sentWith({ SMTP_FROM: 'EDP <no-reply@unit.invalid>' })).mail.from).toBe('EDP <no-reply@unit.invalid>');
   });
 
+  it('builds the SMTP transport from the SMTP_* settings', async () => {
+    const createTransport = jest.fn(() => ({ sendMail: jest.fn().mockResolvedValue({}) }));
+    const saved = { ...process.env };
+    try {
+      jest.resetModules();
+      Object.assign(process.env, {
+        SMTP_HOST: 'smtp.unit.invalid',
+        SMTP_PORT: '465',
+        SMTP_SECURE: 'true',
+        SMTP_USER: 'edp@unit.invalid',
+        SMTP_PASS: 'unit',
+      });
+      jest.doMock('nodemailer', () => ({ __esModule: true, default: { createTransport } }));
+      const mailer = await import('../../../src/modules/students/edp/edp.mailer');
+      await mailer.edpMailer.sendOtp('student@unit.invalid', 'Kavya', '654321', 30);
+      expect(createTransport).toHaveBeenCalledTimes(1);
+      expect(createTransport).toHaveBeenCalledWith({
+        host: 'smtp.unit.invalid',
+        port: 465,
+        secure: true,
+        auth: { user: 'edp@unit.invalid', pass: 'unit' },
+      });
+    } finally {
+      process.env = saved;
+      jest.dontMock('nodemailer');
+      jest.resetModules();
+    }
+  });
+
+  it('composes a valid MIME message with the installed nodemailer (named sender, inline logo)', async () => {
+    const real = jest.requireActual('nodemailer');
+    const stream = real.createTransport({ streamTransport: true, buffer: true, newline: 'unix' });
+    const sendMail = jest.fn((mail: unknown) => stream.sendMail(mail));
+    const saved = { ...process.env };
+    try {
+      jest.resetModules();
+      delete process.env.SMTP_FROM;
+      Object.assign(process.env, { SMTP_HOST: 'smtp.unit.invalid', SMTP_USER: 'edp@unit.invalid', SMTP_PASS: 'unit' });
+      jest.doMock('nodemailer', () => ({ __esModule: true, default: { createTransport: () => ({ sendMail }) } }));
+      const mailer = await import('../../../src/modules/students/edp/edp.mailer');
+      await mailer.edpMailer.sendOtp('student@unit.invalid', 'Kavya', '654321', 30);
+      const info = await sendMail.mock.results[0].value;
+      const raw = info.message.toString();
+      expect(info.envelope).toEqual({ from: 'edp@unit.invalid', to: ['student@unit.invalid'] });
+      expect(raw).toMatch(/^From: =\?UTF-8\?.+\?= <edp@unit\.invalid>$/m);
+      expect(raw).toMatch(/^Content-Disposition: inline; filename=sumago-logo\.png$/m);
+      expect(raw).toContain(`Content-ID: <${mailer.EMAIL_LOGO.cid}>`);
+      expect(raw).toContain('X-Entity-Ref-ID: ');
+    } finally {
+      process.env = saved;
+      jest.dontMock('nodemailer');
+      jest.resetModules();
+    }
+  });
+
   it('sends replies to the support email when one is configured', async () => {
     const { mail } = await sentWith({ EDP_SUPPORT_EMAIL: 'help@unit.invalid' });
     expect(mail.replyTo).toBe('help@unit.invalid');
