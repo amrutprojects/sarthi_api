@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isoDate } from '../../shared/validation/common.validation';
+import { reportedIssues } from '../../shared/validation/error-map';
 import type { ErrorDetail } from '../../shared/errors/app-error';
 import { FILE_FIELD_CONSTRAINTS, RULE_LENGTH_MAX, RULE_PATTERN_MAX, isChoiceType } from './form-field.constants';
 
@@ -119,8 +120,8 @@ export function checkTypedConfig(
   } else {
     const result = schema.safeParse(rules ?? {});
     if (!result.success) {
-      for (const i of result.error.issues) {
-        const message = i.code === z.ZodIssueCode.unrecognized_keys
+      for (const i of reportedIssues(result.error.issues)) {
+        const message = i.code === 'unrecognized_keys'
           ? `Not a rule of a ${dataType} field: ${i.keys.join(', ')}`
           : i.message;
         details.push({ field: ['body', 'rules', ...i.path].join('.'), message });

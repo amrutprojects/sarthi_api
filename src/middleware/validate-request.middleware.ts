@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import type { ZodError, ZodTypeAny } from 'zod';
 import { AppError, type ErrorDetail } from '../shared/errors/app-error';
-import { installPlainErrorMap } from '../shared/validation/error-map';
+import { installPlainErrorMap, reportedIssues } from '../shared/validation/error-map';
 
 /* Every schema message that has no text of its own becomes a plain sentence naming the field (error-map.ts). */
 installPlainErrorMap();
@@ -13,7 +13,7 @@ export interface RequestSchemas {
 }
 
 const toDetails = (part: string, err: ZodError): ErrorDetail[] =>
-  err.issues.map((i) => ({ field: [part, ...i.path].join('.'), message: i.message }));
+  reportedIssues(err.issues).map((i) => ({ field: [part, ...i.path].join('.'), message: i.message }));
 
 /*
  * Validates body / query / params with Zod and stores the parsed (coerced, defaulted, stripped)

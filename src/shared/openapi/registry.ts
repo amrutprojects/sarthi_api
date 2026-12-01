@@ -1,5 +1,5 @@
 import { OpenAPIRegistry, extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
-import { z, type ZodTypeAny } from 'zod';
+import { z, type ZodObject, type ZodType } from 'zod';
 
 /*
  * OpenAPI registry (ADR-0004). Each module documents its endpoints in `<module>.openapi.ts` with
@@ -52,9 +52,9 @@ export const PageMetaSchema = registry.register(
 );
 
 /* Response envelopes — the shape every endpoint returns (shared/http/api-response.ts). */
-export const envelope = <T extends ZodTypeAny>(data: T) =>
+export const envelope = <T extends ZodType>(data: T) =>
   z.object({ success: z.literal(true), status: z.number().int(), message: z.string(), data });
-export const pagedEnvelope = <T extends ZodTypeAny>(item: T) =>
+export const pagedEnvelope = <T extends ZodType>(item: T) =>
   z.object({ success: z.literal(true), status: z.number().int(), message: z.string(), data: z.array(item), meta: PageMetaSchema });
 
 const ERROR_TEXT: Record<number, string> = {
@@ -77,9 +77,9 @@ interface EndpointDoc {
   description?: string;
   /* Permission code(s) required (any of); null = authenticated only; 'public' = no authentication. */
   permission: string | string[] | null | 'public';
-  request?: { params?: z.AnyZodObject; query?: ZodTypeAny; body?: ZodTypeAny; multipart?: z.AnyZodObject };
+  request?: { params?: ZodObject; query?: ZodType; body?: ZodType; multipart?: ZodObject };
   /* Success response schema (full envelope), or a content type for file downloads. */
-  response: ZodTypeAny | { file: string };
+  response: ZodType | { file: string };
   status?: number;
   idempotent?: boolean;
   errors?: number[];
@@ -125,7 +125,7 @@ export function documentEndpoint(doc: EndpointDoc): void {
     security: doc.apiKeyScope ? [{ apiKeyAuth: [] }] : isPublic ? [] : [{ cookieAuth: [] }, { bearerAuth: [] }],
     request: {
       ...(doc.request?.params ? { params: doc.request.params } : {}),
-      ...(doc.request?.query ? { query: doc.request.query as z.AnyZodObject } : {}),
+      ...(doc.request?.query ? { query: doc.request.query as ZodObject } : {}),
       ...(doc.request?.body ? { body: { content: { 'application/json': { schema: doc.request.body } } } } : {}),
       ...(doc.request?.multipart ? { body: { content: { 'multipart/form-data': { schema: doc.request.multipart } } } } : {}),
       ...(doc.idempotent ? { headers: z.object({ 'Idempotency-Key': z.string().min(8).max(100).optional() }) } : {}),

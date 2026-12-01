@@ -4,12 +4,12 @@ import { idParams } from '../../shared/validation/common.validation';
 import { createUserSchema, listUsersSchema, replaceUserRolesSchema, updateUserSchema, userStatusSchema } from './user.validation';
 
 /* API contract of the users module. Request schemas are the validators themselves; DTOs mirror user.mapper.ts. */
-export const RoleRefDto = registry.register('RoleRef', z.object({ id: z.string().uuid(), name: z.string(), code: z.string() }));
+export const RoleRefDto = registry.register('RoleRef', z.object({ id: z.string().guid(), name: z.string(), code: z.string() }));
 export const UserDto = registry.register(
   'User',
   z
     .object({
-      id: z.string().uuid(),
+      id: z.string().guid(),
       name: z.string(),
       email: z.string().email(),
       isActive: z.boolean(),

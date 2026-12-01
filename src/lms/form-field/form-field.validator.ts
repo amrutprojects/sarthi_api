@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, optionalText, statusBody } from '../../shared/validation/common.validation';
 import { listQueryAscSchema } from '../../shared/utils/pagination';
 import { LMS_LANGUAGE_CODES } from '../entity/entity.constants';
@@ -10,24 +11,27 @@ import {
 const collapse = (s: string) => s.replace(/\s+/g, ' ');
 
 /* F-LMS-FFC-01: a form registered as configurable. */
-const formCode = z.enum(LMS_FORM_CODES, { errorMap: () => ({ message: 'Select a form.' }) });
+const formCode = z.enum(LMS_FORM_CODES, { error: 'Select a form.' });
 
 /* F-LMS-FFC-02: the key the value is stored under (lower-case letters, digits, underscore). */
 const fieldCode = z
-  .string({ required_error: 'Enter a field key.' })
+  .string(typeErrors({ required: 'Enter a field key.' }))
   .trim()
   .regex(FIELD_CODE_PATTERN, 'Use 2–60 lower-case letters, digits and underscores, starting with a letter.');
 
 /* F-LMS-FFC-03: label ≤ 80 (required), help text ≤ 200. */
 const label = z
-  .string({ required_error: 'Enter a label.' })
+  .string(typeErrors({ required: 'Enter a label.' }))
   .trim()
   .transform(collapse)
   .pipe(z.string().min(1, 'Enter a label.').max(LABEL_MAX, `Must be at most ${LABEL_MAX} characters`));
 
-/* F-LMS-FFC-03 "per language": label / help text in another platform language (OQ-023 language list). */
-const translations = z.record(
-  z.enum(LMS_LANGUAGE_CODES, { errorMap: () => ({ message: 'Not a platform language.' }) }),
+/*
+ * F-LMS-FFC-03 "per language": label / help text in another platform language (OQ-023 language list). The key schema is
+ * a pipe so that Zod 4 reports an unknown language on that key ("Not a platform language."), as Zod 3 did.
+ */
+const translations = z.partialRecord(
+  z.string().pipe(z.enum(LMS_LANGUAGE_CODES, { error: 'Not a platform language.' })),
   z
     .object({
       label: z.string().trim().transform(collapse).pipe(z.string().min(1, 'Enter a label.').max(LABEL_MAX, `Must be at most ${LABEL_MAX} characters`)).optional(),
@@ -38,15 +42,15 @@ const translations = z.record(
 
 /* F-LMS-FFC-08: a section of the form, or a custom section (upper-case code). */
 const sectionCode = z
-  .string({ required_error: 'Select a section.' })
+  .string(typeErrors({ required: 'Select a section.' }))
   .trim()
   .toUpperCase()
   .pipe(z.string().regex(SECTION_CODE_PATTERN, 'Use 1–40 capital letters, digits and underscores, starting with a letter.'));
 
-const sortOrder = z.number({ invalid_type_error: 'Enter a whole number' }).int('Enter a whole number').min(0, 'Must be at least 0').max(100_000, 'Must be at most 100000');
+const sortOrder = z.number(typeErrors({ invalid: 'Enter a whole number' })).int('Enter a whole number').min(0, 'Must be at least 0').max(100_000, 'Must be at most 100000');
 
 /* F-LMS-FFC-07: the custom data types. */
-const dataType = z.enum(CUSTOM_FIELD_TYPES, { errorMap: () => ({ message: 'Select a data type.' }) });
+const dataType = z.enum(CUSTOM_FIELD_TYPES, { error: 'Select a data type.' });
 
 /* Option list of a choice field: each option once (case-insensitive). Which types take options: form-field.rules.ts. */
 const options = z
@@ -56,10 +60,10 @@ const options = z
   .nullable();
 
 /* Typed per data type in the service (form-field.rules.ts), so an update is checked against the merged type. */
-const rules = z.record(z.unknown());
+const rules = z.record(z.string(), z.unknown());
 
-const requiredStage = z.enum(REQUIRED_STAGES, { errorMap: () => ({ message: 'Select ON_SAVE or ON_VERIFICATION.' }) });
-const sensitivity = z.enum(FIELD_SENSITIVITIES, { errorMap: () => ({ message: 'Select Internal, Personal or Restricted.' }) });
+const requiredStage = z.enum(REQUIRED_STAGES, { error: 'Select ON_SAVE or ON_VERIFICATION.' });
+const sensitivity = z.enum(FIELD_SENSITIVITIES, { error: 'Select Internal, Personal or Restricted.' });
 
 const flag = z
   .enum(['true', 'false'])

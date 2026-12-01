@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { expectedUpdatedAt, optionalPair, text } from '../cms.text.validation';
 
 /*
@@ -17,7 +18,7 @@ import { expectedUpdatedAt, optionalPair, text } from '../cms.text.validation';
 const fullName = z
   .object(
     { mr: text('Full name (Marathi)', 160), en: text('Full name (English)', 160) },
-    { required_error: 'Full name is required', invalid_type_error: 'Full name must have Marathi and English text' },
+    typeErrors({ required: 'Full name is required', invalid: 'Full name must have Marathi and English text' }),
   )
   .strict();
 
@@ -31,7 +32,7 @@ export const updateBrandBarSchema = {
         .refine((v) => v !== undefined, 'Partner label is required')
         .pipe(optionalPair('Partner label', 60)),
       partnerName: text('Partner name', 100),
-      showPartner: z.boolean({ invalid_type_error: 'showPartner must be true or false' }).optional(),
+      showPartner: z.boolean(typeErrors({ invalid: 'showPartner must be true or false' })).optional(),
       expectedUpdatedAt: expectedUpdatedAt.optional(),
     })
     .strict(),

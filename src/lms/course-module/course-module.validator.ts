@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, optionalText, statusBody, uuid } from '../../shared/validation/common.validation';
 import { listQueryAscSchema } from '../../shared/utils/pagination';
 import { opensMarkup, richText } from '../course/course.validator';
@@ -8,7 +9,7 @@ const blankToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? 
 
 /* F-LMS-07-01: 1, 2, 3 or 4. */
 const moduleNumber = z.coerce
-  .number({ invalid_type_error: 'Select module 1, 2, 3 or 4.' })
+  .number(typeErrors({ invalid: 'Select module 1, 2, 3 or 4.' }))
   .int('Select module 1, 2, 3 or 4.')
   .refine((n) => (MODULE_NUMBERS as readonly number[]).includes(n), 'Select module 1, 2, 3 or 4.');
 
@@ -20,7 +21,7 @@ const moduleNumber = z.coerce
  */
 const MODULE_TITLE = 'Enter a module title.';
 const moduleTitle = z
-  .string({ required_error: MODULE_TITLE, invalid_type_error: MODULE_TITLE })
+  .string(typeErrors({ required: MODULE_TITLE, invalid: MODULE_TITLE }))
   .trim()
   .transform((s) => s.replace(/\s+/g, ' '))
   .pipe(
@@ -39,7 +40,7 @@ const hours = (message: string) =>
   z.preprocess(
     blankToNull,
     z
-      .number({ invalid_type_error: message })
+      .number(typeErrors({ invalid: message }))
       .positive(message)
       .max(9999.99, 'Must be at most 9999.99')
       .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, 'Use at most 2 decimals')
@@ -49,7 +50,7 @@ const hours = (message: string) =>
 
 /* F-LMS-07-07: sessions and session hours are integers > 0. */
 const count = (message: string) =>
-  z.preprocess(blankToNull, z.number({ invalid_type_error: message }).int(message).positive(message).max(9999, 'Must be at most 9999').nullable().optional());
+  z.preprocess(blankToNull, z.number(typeErrors({ invalid: message })).int(message).positive(message).max(9999, 'Must be at most 9999').nullable().optional());
 
 const hourFields = {
   coreHours: hours('Enter the core hours of the module.'),
@@ -122,7 +123,7 @@ export const createPrescribedModulesSchema = {
     .object({
       courseId: uuid,
       syllabusRef: z
-        .string({ required_error: 'Enter the syllabus reference.', invalid_type_error: 'Enter the syllabus reference.' })
+        .string(typeErrors({ required: 'Enter the syllabus reference.', invalid: 'Enter the syllabus reference.' }))
         .trim()
         .min(1, 'Enter the syllabus reference.')
         .max(120, 'Must be at most 120 characters'),

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { optionalPair } from '../cms.text.validation';
 import { HIGHLIGHT_ROW_KEYS, type HighlightRowKey } from './highlight.model';
 
@@ -60,12 +61,12 @@ export const highlightStatusSchema = {
 export const updateHighlightRowSchema = {
   params: z
     .object({
-      key: z.enum(HIGHLIGHT_ROW_KEYS, { errorMap: () => ({ message: `Row must be one of: ${HIGHLIGHT_ROW_KEYS.join(', ')}` }) }),
+      key: z.enum(HIGHLIGHT_ROW_KEYS, { error: `Row must be one of: ${HIGHLIGHT_ROW_KEYS.join(', ')}` }),
     })
     .strict(),
   body: z
     .object({
-      show: z.boolean({ invalid_type_error: 'show must be true or false' }).optional(),
+      show: z.boolean(typeErrors({ invalid: 'show must be true or false' })).optional(),
       label: optionalPair('Name', 40).nullable().optional(),
     })
     .strict()

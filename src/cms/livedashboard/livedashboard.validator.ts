@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, statusBody, uuid } from '../../shared/validation/common.validation';
 import { displayOrder, expectedUpdatedAt, optionalPair, requiredPair, text } from '../cms.text.validation';
 import { DISTRICT_PROGRESS_STATUSES, LIVE_DASHBOARD_TONES } from './livedashboard.types';
@@ -13,12 +14,12 @@ import { DISTRICT_PROGRESS_STATUSES, LIVE_DASHBOARD_TONES } from './livedashboar
  */
 
 const flag = (label: string) =>
-  z.boolean({ required_error: `${label} is required`, invalid_type_error: `${label} must be true or false` });
+  z.boolean(typeErrors({ required: `${label} is required`, invalid: `${label} must be true or false` }));
 
 /* Figures are whole numbers. The ceiling only keeps a typo from overflowing the integer column. */
 const count = (label: string, max = 10_000_000) =>
   z
-    .number({ required_error: `${label} is required`, invalid_type_error: `${label} must be a number` })
+    .number(typeErrors({ required: `${label} is required`, invalid: `${label} must be a number` }))
     .int(`${label} must be a whole number`)
     .min(0, `${label} must not be negative`)
     .max(max, `${label} must be at most ${max.toLocaleString('en-IN')}`);
@@ -51,7 +52,7 @@ const cardLink = z
   });
 
 const tone = z.enum(LIVE_DASHBOARD_TONES, {
-  errorMap: () => ({ message: `Tone must be one of: ${LIVE_DASHBOARD_TONES.join(', ')}` }),
+  error: `Tone must be one of: ${LIVE_DASHBOARD_TONES.join(', ')}`,
 });
 
 const isActive = flag('Status');
@@ -61,7 +62,7 @@ const reorder = (what: string) => ({
   body: z
     .object({
       ids: z
-        .array(uuid, { required_error: 'ids is required' })
+        .array(uuid, typeErrors({ required: 'ids is required' }))
         .min(1, `ids must list the ${what}`)
         .max(999, `Too many ${what}`)
         .refine((ids) => new Set(ids).size === ids.length, `Each of the ${what} may appear only once`),
@@ -182,7 +183,7 @@ export const updateDistrictSchema = {
     .object({
       status: z
         .enum(DISTRICT_PROGRESS_STATUSES, {
-          errorMap: () => ({ message: `Status must be one of: ${DISTRICT_PROGRESS_STATUSES.join(', ')}` }),
+          error: `Status must be one of: ${DISTRICT_PROGRESS_STATUSES.join(', ')}`,
         })
         .optional(),
       target: count('Target').optional(),

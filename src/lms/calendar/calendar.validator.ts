@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { entityName, idParams, isoDate, optionalUuid, statusBody, uuid } from '../../shared/validation/common.validation';
 import { listQueryAscSchema } from '../../shared/utils/pagination';
 import { CALENDAR_TYPES, WEEKDAY_CODES, sortWeekdays } from './calendar.constants';
@@ -9,9 +10,7 @@ const calendarName = entityName({ min: 3, max: 80 });
 
 /* F-LMS-05-05: ≥ 1 of Monday to Sunday, each once; stored Monday→Sunday. No default (none is assumed). */
 const workingDays = z
-  .array(z.enum(WEEKDAY_CODES, { errorMap: () => ({ message: 'Choose days from Monday to Sunday.' }) }), {
-    required_error: 'Select at least one working day.',
-  })
+  .array(z.enum(WEEKDAY_CODES, { error: 'Choose days from Monday to Sunday.' }), typeErrors({ required: 'Select at least one working day.' }))
   .min(1, 'Select at least one working day.')
   .refine((days) => new Set(days).size === days.length, 'Each working day can be selected only once.')
   .transform(sortWeekdays);
@@ -21,7 +20,7 @@ const holiday = z
   .object({
     date: isoDate,
     name: z
-      .string({ required_error: 'Enter the holiday name.' })
+      .string(typeErrors({ required: 'Enter the holiday name.' }))
       .trim()
       .transform((s) => s.replace(/\s+/g, ' '))
       .pipe(z.string().min(2, 'Must be at least 2 characters').max(80, 'Must be at most 80 characters')),
@@ -110,7 +109,7 @@ export const updateLearningConfigSchema = {
       mode: z.enum(LEARNING_CONFIG_MODES).optional(),
       value: z.unknown().refine((v) => v !== undefined, 'Enter a value.'),
       reason: z
-        .string({ required_error: 'Enter a reason.' })
+        .string(typeErrors({ required: 'Enter a reason.' }))
         .trim()
         .min(1, 'Enter a reason.')
         .max(500, 'Must be at most 500 characters'),

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../../shared/validation/error-map';
 import { uuid } from '../../../shared/validation/common.validation';
 import { verhoeffValid } from '../aadhaar';
 import { RELIGIONS } from '../student.constants';
@@ -9,10 +10,7 @@ import { RELIGIONS } from '../student.constants';
  * afterwards in the service and normalises the values; the master ids are checked there against active records
  * (GET /regions/options, /castes/options, /education/options, /document-types/options).
  */
-const required = (label: string) => ({
-  required_error: `${label} is required`,
-  invalid_type_error: `${label} must be text`,
-});
+const required = (label: string) => typeErrors({ required: `${label} is required`, invalid: `${label} must be text` });
 
 /* Trimmed, non-empty text up to `max` characters. */
 export const text = (label: string, max: number) =>
@@ -75,12 +73,12 @@ export const registrationBody = z
     technology: text('Technology', 120).describe('Track code (e.g. T03) or track name'),
     education_id: masterId('Education'),
     documents: z
-      .array(z.object({ document_type_id: masterId('Document type') }).strict(), { invalid_type_error: 'Documents must be a list' })
+      .array(z.object({ document_type_id: masterId('Document type') }).strict(), typeErrors({ invalid: 'Documents must be a list' }))
       .max(50, 'At most 50 documents')
       .refine((a) => new Set(a.map((d) => d.document_type_id)).size === a.length, 'Each document type may be listed only once')
       .optional()
       .describe('Documents the candidate declares; files are not uploaded through this endpoint'),
-    declaration_accepted: z.literal(true, { errorMap: () => ({ message: 'The declaration must be accepted' }) }),
+    declaration_accepted: z.literal(true, { error: 'The declaration must be accepted' }),
   })
   .strict();
 

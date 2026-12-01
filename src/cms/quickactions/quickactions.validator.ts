@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, statusBody, uuid } from '../../shared/validation/common.validation';
 import { requiredLink } from '../cms.link.validation';
 import { displayOrder, expectedUpdatedAt, optionalPair, requiredPair } from '../cms.text.validation';
@@ -15,7 +16,7 @@ import { isQuickActionIcon } from './quickactions.icons';
  */
 
 const icon = z
-  .string({ required_error: 'Icon is required', invalid_type_error: 'Icon must be text' })
+  .string(typeErrors({ required: 'Icon is required', invalid: 'Icon must be text' }))
   .refine(isQuickActionIcon, 'Choose one of the listed icons');
 
 /* null, or blank in both languages, is a tile without a subtitle. */
@@ -29,7 +30,7 @@ const fields = {
   icon,
   link: requiredLink,
   displayOrder,
-  isActive: z.boolean({ invalid_type_error: 'Status must be true or false' }),
+  isActive: z.boolean(typeErrors({ invalid: 'Status must be true or false' })),
 };
 
 export const createQuickActionSchema = {
@@ -70,7 +71,7 @@ export const reorderSchema = {
   body: z
     .object({
       ids: z
-        .array(uuid, { required_error: 'ids is required' })
+        .array(uuid, typeErrors({ required: 'ids is required' }))
         .min(1, 'ids must list the quick actions')
         .max(500, 'Too many quick actions')
         .refine((ids) => new Set(ids).size === ids.length, 'Each quick action may appear only once'),

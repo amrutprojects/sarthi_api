@@ -17,14 +17,14 @@ const SyncSummaryDto = registry.register(
     tenantCode: z.string().nullable(),
     syncEnabled: z.boolean(),
     eligible: z.number().int().describe('Approved, active students (what the sync sends)'),
-    byStatus: z.record(Flag, z.number().int()),
+    byStatus: z.partialRecord(Flag, z.number().int()),
   }),
 );
 
 const SyncListItemDto = registry.register(
   'LmsSyncListItem',
   z.object({
-    studentId: z.string().uuid(),
+    studentId: z.string().guid(),
     code: z.string(),
     firstName: z.string(),
     lastName: z.string(),
@@ -46,7 +46,7 @@ const SyncListItemDto = registry.register(
 const SyncDetailDto = registry.register(
   'LmsSyncDetail',
   z.object({
-    studentId: z.string().uuid(),
+    studentId: z.string().guid(),
     code: z.string(),
     firstName: z.string(),
     lastName: z.string(),
@@ -81,10 +81,10 @@ const SyncDetailDto = registry.register(
 
 const PushResultDto = z.object({
   syncEnabled: z.boolean(),
-  queued: z.array(z.string().uuid()),
-  skipped: z.array(z.object({ studentId: z.string().uuid(), reason: z.enum(['NOT_FOUND', 'NOT_ELIGIBLE']) })),
+  queued: z.array(z.string().guid()),
+  skipped: z.array(z.object({ studentId: z.string().guid(), reason: z.enum(['NOT_FOUND', 'NOT_ELIGIBLE']) })),
 });
-const RetryResultDto = z.object({ syncEnabled: z.boolean(), queued: z.array(z.string().uuid()) });
+const RetryResultDto = z.object({ syncEnabled: z.boolean(), queued: z.array(z.string().guid()) });
 const CycleStatsDto = z.object({
   ran: z.boolean(),
   reason: z.enum(['disabled', 'locked']).optional(),

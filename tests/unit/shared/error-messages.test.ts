@@ -5,7 +5,8 @@ import { LMS_READ_MESSAGES } from '../../../src/modules/lms-reads/lms-reads.cons
 import { toAppError } from '../../../src/modules/lms-reads/lms-reads.service';
 import { errorFromStatus } from '../../../src/modules/lms-reads/tenant-read-client';
 import { uploadErrorMessage } from '../../../src/shared/http/upload-errors';
-import { fieldLabel, humaniseField, installPlainErrorMap } from '../../../src/shared/validation/error-map';
+import { fieldLabel, humaniseField, installPlainErrorMap, reportedIssues, typeErrors } from '../../../src/shared/validation/error-map';
+import { uuid } from '../../../src/shared/validation/common.validation';
 
 installPlainErrorMap();
 
@@ -52,6 +53,47 @@ describe('global validation error map', () => {
     const m = messageOf(schema, value);
     expect(m).toBe(expected);
     expect(m).not.toMatch(TECHNICAL);
+  });
+
+  it.each([
+    [z.object({ mode: z.enum(['A', 'B']) }), {}, 'Mode is required.'],
+    [z.object({ mode: z.enum(['A', 'B']) }), { mode: 3 }, 'Mode is not in the right format. Check it and try again.'],
+    [z.object({ ok: z.literal(true) }), {}, 'Choose one of the allowed options for Ok.'],
+    [z.object({ when: z.string().datetime() }), { when: 'x' }, 'Enter a valid date and time for When.'],
+    [z.object({ link: z.string().url() }), { link: 'x' }, 'Enter a valid web link for Link.'],
+    [z.object({ n: z.number().positive() }), { n: 0 }, 'N must be more than 0.'],
+    [
+      z.object({ m: z.partialRecord(z.string().pipe(z.enum(['en'], { error: 'Not a language.' })), z.string()) }),
+      { m: { fr: 'x' } },
+      'Not a language.',
+    ],
+  ])('%#: keeps the Zod 3 sentence', (schema, value, expected) => {
+    expect(messageOf(schema, value)).toBe(expected);
+  });
+
+  it('reports a record key on that key', () => {
+    const r = z.object({ m: z.partialRecord(z.string().pipe(z.enum(['en'])), z.string()) }).safeParse({ m: { fr: 'x' } });
+    expect(r.success || r.error.issues.map((i) => i.path)).toEqual([['m', 'fr']]);
+  });
+
+  it('typeErrors: one message when missing, one for the wrong type, the global map for the rest', () => {
+    const s = z.object({ name: z.string(typeErrors({ required: 'Name please', invalid: 'Text please' })).min(3) });
+    expect(messageOf(s, {})).toBe('Name please');
+    expect(messageOf(s, { name: 5 })).toBe('Text please');
+    expect(messageOf(s, { name: 'ab' })).toBe('Name must be at least 3 characters.');
+  });
+
+  it('reports only the type error of a value, as Zod 3 did', () => {
+    const r = z.object({ name: z.string().min(1, 'Required').max(5) }).safeParse({ name: [] });
+    expect(r.success).toBe(false);
+    if (r.success) return;
+    expect(r.error.issues).toHaveLength(2);
+    expect(reportedIssues(r.error.issues).map((i) => i.message)).toEqual(['Enter text for Name.']);
+  });
+
+  it('accepts any 8-4-4-4-12 hex id, as Zod 3 uuid() did', () => {
+    expect(uuid.safeParse('11111111-1111-1111-1111-111111111111').success).toBe(true);
+    expect(uuid.safeParse('not-an-id').success).toBe(false);
   });
 
   it('keeps a message written on the schema', () => {

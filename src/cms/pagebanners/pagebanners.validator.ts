@@ -13,7 +13,7 @@ import { PAGE_BANNER_KEYS, type PageBannerKey } from './pagebanners.types';
 export const updatePageBannerSchema = {
   params: z
     .object({
-      key: z.enum(PAGE_BANNER_KEYS, { errorMap: () => ({ message: `Page must be one of: ${PAGE_BANNER_KEYS.join(', ')}` }) }),
+      key: z.enum(PAGE_BANNER_KEYS, { error: `Page must be one of: ${PAGE_BANNER_KEYS.join(', ')}` }),
     })
     .strict(),
   body: z

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, statusBody, uuid } from '../../shared/validation/common.validation';
 import { link } from '../cms.link.validation';
 import { displayOrder, expectedUpdatedAt, optionalPair, requiredPair } from '../cms.text.validation';
@@ -22,7 +23,7 @@ const fields = {
   detail,
   link,
   displayOrder,
-  isActive: z.boolean({ invalid_type_error: 'Status must be true or false' }),
+  isActive: z.boolean(typeErrors({ invalid: 'Status must be true or false' })),
 };
 
 export const createAnnouncementSchema = {
@@ -61,7 +62,7 @@ export const reorderSchema = {
   body: z
     .object({
       ids: z
-        .array(uuid, { required_error: 'ids is required' })
+        .array(uuid, typeErrors({ required: 'ids is required' }))
         .min(1, 'ids must list the announcements')
         .max(500, 'Too many announcements')
         .refine((ids) => new Set(ids).size === ids.length, 'Each announcement may appear only once'),
@@ -73,7 +74,7 @@ export const updateSettingsSchema = {
   body: z
     .object({
       label: requiredPair('Label', 60),
-      showSection: z.boolean({ required_error: 'showSection is required', invalid_type_error: 'showSection must be true or false' }),
+      showSection: z.boolean(typeErrors({ required: 'showSection is required', invalid: 'showSection must be true or false' })),
       expectedUpdatedAt: expectedUpdatedAt.optional(),
     })
     .strict(),

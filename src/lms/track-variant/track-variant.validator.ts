@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, optionalText, statusBody, uuid } from '../../shared/validation/common.validation';
 import { listQueryAscSchema } from '../../shared/utils/pagination';
 import { isAllowedRichText } from '../course/course.validator';
@@ -16,7 +17,7 @@ const RICH_TEXT_REFUSED = 'Use only paragraphs, bold, italic, lists and https li
 
 /* Required text, trimmed, min–max characters, with the form's error message. */
 const text = (min: number, max: number, message: string) =>
-  z.string({ required_error: message, invalid_type_error: message }).trim().min(min, message).max(max, message);
+  z.string(typeErrors({ required: message, invalid: message })).trim().min(min, message).max(max, message);
 
 const richText = (min: number, max: number, message: string) => text(min, max, message).refine(isAllowedRichText, RICH_TEXT_REFUSED);
 
@@ -27,7 +28,7 @@ const optionalRichText = (max: number, message: string) =>
   );
 
 const whole = (min: number, max: number, message: string) =>
-  z.number({ required_error: message, invalid_type_error: message }).int(message).min(min, message).max(max, message);
+  z.number(typeErrors({ required: message, invalid: message })).int(message).min(min, message).max(max, message);
 
 const optionalWhole = (min: number, max: number, message: string) => whole(min, max, message).nullable().optional();
 
@@ -41,18 +42,16 @@ const twoDecimals = (v: number) => Number(v.toFixed(2)) === v;
 /* Hours: a decimal with at most two places (numeric(6,2)). */
 const hours = (message: string) =>
   z
-    .number({ required_error: message, invalid_type_error: message })
+    .number(typeErrors({ required: message, invalid: message }))
     .min(0, message)
     .max(9999.99, message)
     .refine(twoDecimals, 'Use at most two decimal places.');
 
 const upperCode = (max: number, pattern: RegExp, message: string) =>
-  z.string({ required_error: message }).trim().toUpperCase().pipe(z.string().min(1, message).max(max, message).regex(pattern, message));
+  z.string(typeErrors({ required: message })).trim().toUpperCase().pipe(z.string().min(1, message).max(max, message).regex(pattern, message));
 
 const evidenceTypes = z
-  .array(z.enum(EVIDENCE_TYPES, { errorMap: () => ({ message: 'Select at least one type of evidence.' }) }), {
-    required_error: 'Select at least one type of evidence.',
-  })
+  .array(z.enum(EVIDENCE_TYPES, { error: 'Select at least one type of evidence.' }), typeErrors({ required: 'Select at least one type of evidence.' }))
   .min(1, 'Select at least one type of evidence.')
   .refine((xs) => new Set(xs).size === xs.length, 'Each evidence type can be selected only once.');
 
@@ -99,7 +98,7 @@ export const createTrackVariantSchema = {
   body: z
     .object({
       courseModuleId: uuid,
-      trackId: z.string({ required_error: 'Select a technology track.' }).uuid('Select a technology track.'),
+      trackId: z.string(typeErrors({ required: 'Select a technology track.' })).guid('Select a technology track.'),
       expectedTrackModules,
       expectedOftCards,
       syllabusReference: optionalText(120),
@@ -140,7 +139,7 @@ export const updatePhaseSchema = {
 };
 
 const trackModuleFields = {
-  phaseId: z.string({ required_error: 'Select a phase of this variant.' }).uuid('Select a phase of this variant.'),
+  phaseId: z.string(typeErrors({ required: 'Select a phase of this variant.' })).guid('Select a phase of this variant.'),
   code: upperCode(30, /^[A-Z0-9][A-Z0-9-]*$/, 'Use capital letters, digits and hyphens (up to 30).'),
   title: text(3, 160, 'Enter a track module title of 3 to 160 characters.'),
   sortOrder: whole(1, 999, 'Enter the position of the track module (1 or more).'),
@@ -163,7 +162,7 @@ export const updateTrackModuleSchema = {
 };
 
 const componentFields = {
-  kind: z.enum(LEARNING_COMPONENT_KINDS, { errorMap: () => ({ message: 'Select a kind.' }) }),
+  kind: z.enum(LEARNING_COMPONENT_KINDS, { error: 'Select a kind.' }),
   title: text(3, 150, 'Enter a title.'),
   trackModuleId: uuid.nullable().optional(),
   description: optionalRichText(3000, 'Shorten the text.'),
@@ -219,7 +218,7 @@ export const updateOftCardSchema = {
 
 /* F-LMS-18-10 components[] {code, label, weight, source, indicative}; position 1–10. */
 const weight = z
-  .number({ invalid_type_error: 'Enter a weight from 0 to 100.' })
+  .number(typeErrors({ invalid: 'Enter a weight from 0 to 100.' }))
   .min(0, 'Enter a weight from 0 to 100.')
   .max(100, 'Enter a weight from 0 to 100.')
   .refine(twoDecimals, 'Use at most two decimal places.');
@@ -248,12 +247,12 @@ export const updateAssessmentComponentSchema = {
 const gateFields = {
   gateNumber: whole(1, VARIANT_READINESS_GATES, `Choose a gate number from 1 to ${VARIANT_READINESS_GATES}.`),
   title: text(3, 120, 'Enter a title.'),
-  heldAfterTrackModuleId: z.string({ required_error: 'Select a track module of this track.' }).uuid('Select a track module of this track.'),
+  heldAfterTrackModuleId: z.string(typeErrors({ required: 'Select a track module of this track.' })).guid('Select a track module of this track.'),
   demonstration: richText(20, 4000, 'Describe the demonstration.'),
   evidenceTypes,
   evidenceNotes: optionalText(2000),
   remediationPath: richText(10, 2000, 'Describe the remediation path.'),
-  clearanceMode: z.enum(GATE_CLEARANCE_MODES, { errorMap: () => ({ message: 'Choose how the gate is cleared.' }) }),
+  clearanceMode: z.enum(GATE_CLEARANCE_MODES, { error: 'Choose how the gate is cleared.' }),
   clearanceMinBand: optionalWhole(COMPETENCY_BANDS.min, COMPETENCY_BANDS.max, 'Choose a minimum band from 1 to 5.'),
 };
 export const createReadinessGateSchema = {

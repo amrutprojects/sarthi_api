@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { entityName, idParams, statusBody, uuid } from '../../shared/validation/common.validation';
 import { listQueryAscSchema } from '../../shared/utils/pagination';
 import { LMS_LANGUAGE_CODES } from '../entity/entity.constants';
@@ -69,7 +70,7 @@ export const richText = (max: number, tooLong: string) =>
 
 /* F-LMS-06-01: A–Z, 0–9 and hyphen (typed lower case is upper-cased, as every master code is). */
 const courseCode = z
-  .string({ required_error: 'Enter a course code.' })
+  .string(typeErrors({ required: 'Enter a course code.' }))
   .trim()
   .toUpperCase()
   .pipe(
@@ -88,7 +89,7 @@ const courseTitle = entityName({ min: 3, max: 120 });
  * subset of the entity's enabled languages (F-LMS-04-07, Branding) needs the entity: course.service.ts.
  */
 const languages = z
-  .array(z.enum(LMS_LANGUAGE_CODES, { errorMap: () => ({ message: 'Select a language.' }) }))
+  .array(z.enum(LMS_LANGUAGE_CODES, { error: 'Select a language.' }))
   .min(1, 'Select at least one language.')
   .refine((l) => new Set(l).size === l.length, 'Each language can be selected only once');
 

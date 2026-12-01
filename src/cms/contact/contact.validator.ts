@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, statusBody } from '../../shared/validation/common.validation';
 import { listQueryAscSchema } from '../../shared/utils/pagination';
 import { optionalPair } from '../cms.text.validation';
@@ -104,12 +105,14 @@ const coordinatorPhone = z
     return digits >= 6 && digits <= 20;
   }, 'Must contain between 6 and 20 digits');
 
+const districtIds = z.array(z.string().guid('Invalid district')).max(100);
+
 const coordinator = z
   .object({
     name: z.string().trim().min(1, 'Coordinator name is required').max(120, 'Coordinator name must be at most 120 characters'),
     phone: coordinatorPhone,
     email: contactEmail.nullish(),
-    districtIds: z.array(z.string().uuid('Invalid district')).max(100).default([]),
+    districtIds: districtIds.default([]),
     displayOrder: z.coerce.number().int().min(0).max(999).optional(),
     isActive: z.boolean().optional(),
   })
@@ -121,7 +124,7 @@ const coordinator = z
  */
 const districtOffice = z
   .object({
-    districtId: z.string().uuid('Invalid district'),
+    districtId: z.string().guid('Invalid district'),
     collectorName: optionalBilingual(150, 'District Coordinator'),
     address: optionalBilingual(500, 'Office address'),
     phone: contactPhone.nullish(),
@@ -136,7 +139,7 @@ const districtOffice = z
  * hyphens are stripped so "+91 97301-51450" is accepted as typed; blank means "use the AMRUT phone".
  */
 const whatsappNumber = z
-  .string({ invalid_type_error: 'WhatsApp number must be text' })
+  .string(typeErrors({ invalid: 'WhatsApp number must be text' }))
   .transform((v) => v.replace(/[\s+-]/g, ''))
   .refine((v) => v === '' || /^[0-9]{10,15}$/.test(v), 'WhatsApp number must be 10 to 15 digits, including the country code');
 
@@ -165,7 +168,7 @@ export const contactStatusSchema = {
 
 /* The "District offices" section's "Show on website" switch, on its own like publishing. */
 export const districtOfficesSectionSchema = {
-  body: z.object({ show: z.boolean({ required_error: 'show is required', invalid_type_error: 'show must be true or false' }) }).strict(),
+  body: z.object({ show: z.boolean(typeErrors({ required: 'show is required', invalid: 'show must be true or false' })) }).strict(),
 };
 export type DistrictOfficesSectionBody = z.infer<typeof districtOfficesSectionSchema.body>;
 
@@ -190,7 +193,11 @@ export const createCoordinatorSchema = { body: coordinatorWrite };
 /* districtIds, when sent, replaces the coordinator's districts in the order given. */
 export const updateCoordinatorSchema = {
   params: idParams,
-  body: coordinatorWrite.partial().refine(atLeastOneField, 'Provide at least one field to update'),
+  /* No default on update: Zod 4 applies a default even inside .partial(), which would clear the districts. */
+  body: coordinatorWrite
+    .partial()
+    .extend({ districtIds: districtIds.optional() })
+    .refine(atLeastOneField, 'Provide at least one field to update'),
 };
 
 /* District name first: the order the website lists the offices in. collectorName sorts by the English name. */
@@ -217,7 +224,7 @@ export type UpdateDistrictOfficeBody = z.infer<typeof updateDistrictOfficeSchema
  */
 const trainingCentre = z
   .object({
-    districtId: z.string().uuid('Invalid district'),
+    districtId: z.string().guid('Invalid district'),
     name: bilingual(200, 'Centre name'),
     address: optionalBilingual(500, 'Address'),
     managerName: optionalBilingual(150, 'Centre manager'),
@@ -231,7 +238,7 @@ const trainingCentre = z
 /* District name first, then each district's own order: the order the District Office pages list the centres in. */
 export const listTrainingCentresSchema = {
   query: listQueryAscSchema(['district', 'displayOrder', 'name', 'createdAt', 'updatedAt'] as const).extend({
-    districtId: z.string().uuid('Invalid district').optional(),
+    districtId: z.string().guid('Invalid district').optional(),
   }),
 };
 export const createTrainingCentreSchema = { body: trainingCentre };

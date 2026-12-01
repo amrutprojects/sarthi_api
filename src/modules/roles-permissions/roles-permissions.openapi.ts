@@ -19,7 +19,7 @@ const ts = { createdAt: z.string().datetime(), updatedAt: z.string().datetime() 
 export const PermissionDto = registry.register(
   'Permission',
   z.object({
-    id: z.string().uuid(),
+    id: z.string().guid(),
     name: z.string(),
     code: z.string(),
     module: z.string(),
@@ -28,11 +28,11 @@ export const PermissionDto = registry.register(
     ...ts,
   }),
 );
-const PermissionRef = z.object({ id: z.string().uuid(), code: z.string(), name: z.string(), module: z.string() });
+const PermissionRef = z.object({ id: z.string().guid(), code: z.string(), name: z.string(), module: z.string() });
 export const RoleDto = registry.register(
   'Role',
   z.object({
-    id: z.string().uuid(),
+    id: z.string().guid(),
     name: z.string(),
     code: z.string(),
     description: z.string().nullable(),
@@ -49,7 +49,7 @@ const MenuVisibilityDto = registry.register(
     menus: z.array(z.string()),
     lockedForSuperAdmin: z.array(z.string()),
     roles: z.array(
-      z.object({ id: z.string().uuid(), code: z.string(), name: z.string(), isActive: z.boolean(), hidden: z.array(z.string()) }),
+      z.object({ id: z.string().guid(), code: z.string(), name: z.string(), isActive: z.boolean(), hidden: z.array(z.string()) }),
     ),
   }),
 );
@@ -245,7 +245,7 @@ documentEndpoint({
   summary: 'Show or hide menus per role',
   permission: 'roles.update',
   request: {
-    body: z.object({ changes: z.array(z.object({ roleId: z.string().uuid(), menuKey: z.string(), visible: z.boolean() })).min(1) }),
+    body: z.object({ changes: z.array(z.object({ roleId: z.string().guid(), menuKey: z.string(), visible: z.boolean() })).min(1) }),
   },
   response: envelope(MenuVisibilityDto),
   errors: [400, 404],

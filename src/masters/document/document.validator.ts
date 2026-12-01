@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, optionalText, optionalUuid, statusBody, uuid } from '../../shared/validation/common.validation';
 import { listQueryAscSchema } from '../../shared/utils/pagination';
 import { DOCUMENT_CATEGORIES, VERIFICATION_STATUSES } from '../shared/master.constants';
@@ -14,7 +15,7 @@ import { DOCUMENT_CATEGORIES, VERIFICATION_STATUSES } from '../shared/master.con
  * collapsed, control characters refused. The same trim rule and minimum length are a CHECK on the table.
  */
 const documentTitle = z
-  .string({ required_error: 'Title is required', invalid_type_error: 'Title is required' })
+  .string(typeErrors({ required: 'Title is required', invalid: 'Title is required' }))
   .trim()
   .transform((s) => s.replace(/\s+/g, ' '))
   .pipe(
@@ -26,13 +27,13 @@ const documentTitle = z
   );
 
 const documentCategory = z.enum(DOCUMENT_CATEGORIES, {
-  errorMap: () => ({ message: 'Choose a category from the list' }),
+  error: 'Choose a category from the list',
 });
 
 /* 'true' / 'false' from a form field, or a real boolean from a JSON body. */
 const formBoolean = z.preprocess(
   (v) => (v === 'true' ? true : v === 'false' ? false : v),
-  z.boolean({ invalid_type_error: 'Must be true or false' }),
+  z.boolean(typeErrors({ invalid: 'Must be true or false' })),
 );
 
 export const listDocumentsSchema = {
@@ -85,14 +86,14 @@ export const documentStatusSchema = { params: idParams, body: statusBody };
  * decision only lands on that exact file, so a file replaced in the meantime is never verified unseen.
  */
 const reviewedSha256 = z
-  .string({ required_error: 'Reload the document and review it again', invalid_type_error: 'Reload the document and review it again' })
+  .string(typeErrors({ required: 'Reload the document and review it again', invalid: 'Reload the document and review it again' }))
   .regex(/^[0-9a-f]{64}$/, 'Reload the document and review it again');
 
 export const verifyDocumentSchema = {
   params: idParams,
   body: z
     .object({
-      status: z.enum(['VERIFIED', 'REJECTED'], { errorMap: () => ({ message: 'Choose VERIFIED or REJECTED' }) }),
+      status: z.enum(['VERIFIED', 'REJECTED'], { error: 'Choose VERIFIED or REJECTED' }),
       reason: optionalText(300),
       sha256: reviewedSha256,
     })

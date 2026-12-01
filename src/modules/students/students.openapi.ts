@@ -53,7 +53,7 @@ const DocumentsReportDto = z.object({
 export const StudentDocumentDto = registry.register(
   'StudentDocument',
   z.object({
-    id: z.string().uuid(),
+    id: z.string().guid(),
     docType: z.string(),
     label: z.string(),
     originalName: z.string(),
@@ -66,20 +66,20 @@ export const StudentDocumentDto = registry.register(
 export const ImportBatchDto = registry.register(
   'ImportBatch',
   z.object({
-    id: z.string().uuid(),
+    id: z.string().guid(),
     code: z.string(),
-    status: z.nativeEnum(BATCH_STATUS),
+    status: z.enum(BATCH_STATUS),
     sourceChannel: z.string(),
     fileName: z.string(),
     fileSize: z.number().int(),
     sourceReference: z.string().nullable(),
     counts: Counts,
-    columnMapping: z.record(z.string()),
+    columnMapping: z.record(z.string(), z.string()),
     ignoredColumns: z.array(z.string()),
     failureReason: z.string().nullable(),
     documentsReport: DocumentsReportDto.nullable(),
-    createdById: z.string().uuid(),
-    finalisedById: z.string().uuid().nullable(),
+    createdById: z.string().guid(),
+    finalisedById: z.string().guid().nullable(),
     finalisedAt: z.string().datetime().nullable(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
@@ -96,9 +96,9 @@ const ImportRowDto = registry.register(
   'ImportRow',
   z
     .object({
-      id: z.string().uuid(),
+      id: z.string().guid(),
       rowNumber: z.number().int(),
-      status: z.nativeEnum(ROW_STATUS),
+      status: z.enum(ROW_STATUS),
       sourceRecordId: z.string().nullable(),
       name: z.string(),
       email: z.string().nullable().describe('masked'),
@@ -108,7 +108,7 @@ const ImportRowDto = registry.register(
       match: z
         .object({
           tier: z.string(),
-          studentId: z.string().uuid().nullable(),
+          studentId: z.string().guid().nullable(),
           rowNumber: z.number().int().nullable(),
           note: z.string().nullable(),
         })
@@ -116,7 +116,7 @@ const ImportRowDto = registry.register(
       decision: z.string().nullable(),
       decisionReason: z.string().nullable(),
       rejectReason: z.string().nullable(),
-      studentId: z.string().uuid().nullable(),
+      studentId: z.string().guid().nullable(),
     })
     .passthrough(),
 );
@@ -124,7 +124,7 @@ const StudentDto = registry.register(
   'Student',
   z
     .object({
-      id: z.string().uuid(),
+      id: z.string().guid(),
       code: z.string(),
       sourceRecordId: z.string().nullable(),
       name: z.string(),
@@ -138,7 +138,7 @@ const StudentDto = registry.register(
       email: z.string().nullable(),
       aadhaar: z.string().nullable(),
       approvedAt: z.string().datetime().nullable(),
-      importBatchId: z.string().uuid().nullable(),
+      importBatchId: z.string().guid().nullable(),
       source: z.enum(['IMPORT', 'PUBLIC_REGISTRATION']),
       registrationNumber: z.string().nullable(),
       createdAt: z.string().datetime(),
@@ -156,7 +156,7 @@ const StudentListItemDto = registry.register(
   StudentDto.extend({
     enrolled: z.boolean().describe('Eligible (RECEIVED, active) and holding a live batch assignment'),
     batch: z
-      .object({ id: z.string().uuid(), code: z.string(), name: z.string() })
+      .object({ id: z.string().guid(), code: z.string(), name: z.string() })
       .nullable()
       .describe('Batch of the live (active, non-deleted) assignment'),
     unmasked: z
@@ -167,7 +167,7 @@ const StudentListItemDto = registry.register(
 );
 const Buckets = { applications: z.number().int(), eligible: z.number().int(), enrolled: z.number().int() };
 const MasterCount = z.object({
-  id: z.string().uuid().nullable().describe('null = not recorded'),
+  id: z.string().guid().nullable().describe('null = not recorded'),
   name: z.string(),
   count: z.number().int(),
 });
@@ -502,7 +502,7 @@ documentEndpoint({
 const RegistrationDto = registry.register(
   'Registration',
   StudentDto.extend({
-    importBatchId: z.string().uuid().nullable(),
+    importBatchId: z.string().guid().nullable(),
     source: z.enum(['IMPORT', 'PUBLIC_REGISTRATION']).describe('IMPORT = imported student; PUBLIC_REGISTRATION = registration'),
     isActive: z.boolean(),
     registrationNumber: z.string().nullable().describe('MMDDHHmmssSSSfff (registrations only)'),
@@ -515,16 +515,16 @@ const RegistrationDto = registry.register(
 const RegistrationDetailDto = registry.register(
   'RegistrationDetail',
   RegistrationDto.extend({
-    regionId: z.string().uuid().nullable(),
-    casteId: z.string().uuid().nullable(),
-    educationId: z.string().uuid().nullable(),
+    regionId: z.string().guid().nullable(),
+    casteId: z.string().guid().nullable(),
+    educationId: z.string().guid().nullable(),
     unmasked: z
       .object({ email: z.string().nullable(), mobile: z.string().nullable(), currentAddress: z.string(), aadhaar: z.string().nullable() })
       .optional()
       .describe('Full values, only for callers holding registrations.update; each such view is audited'),
     files: z.array(
       z.object({
-        id: z.string().uuid(),
+        id: z.string().guid(),
         docType: z.string(),
         originalName: z.string(),
         mimeType: z.string(),
@@ -590,7 +590,7 @@ documentEndpoint({
       PHOTO: z.string().openapi({ type: 'string', format: 'binary' }).describe('One field per document type code'),
     }),
   },
-  response: envelope(z.object({ id: z.string().uuid(), registration_id: z.string(), registration_number: z.string(), status: z.string() })),
+  response: envelope(z.object({ id: z.string().guid(), registration_id: z.string(), registration_number: z.string(), status: z.string() })),
   errors: [409, 422],
 });
 documentEndpoint({
@@ -610,7 +610,7 @@ documentEndpoint({
   summary: 'Mark one uploaded document as verified (audited; repeat calls keep the first verification)',
   permission: 'registrations.update',
   request: { params: registrationDocumentSchema.params },
-  response: envelope(z.object({ id: z.string().uuid(), docType: z.string(), verifiedAt: z.string().datetime().nullable() }).passthrough()),
+  response: envelope(z.object({ id: z.string().guid(), docType: z.string(), verifiedAt: z.string().datetime().nullable() }).passthrough()),
   errors: [404],
 });
 documentEndpoint({

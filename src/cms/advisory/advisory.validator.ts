@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, statusBody, uuid } from '../../shared/validation/common.validation';
 import { clean, displayOrder, expectedUpdatedAt, optionalPair, requiredPair, text } from '../cms.text.validation';
 
@@ -21,7 +22,7 @@ import { clean, displayOrder, expectedUpdatedAt, optionalPair, requiredPair, tex
 const NAME_RE = /^[\p{L}\p{M}](?:[\p{L}\p{M}\p{N} .,'’()/&-]|‌|‍)*$/u;
 const nameHalf = (label: string) =>
   z
-    .string({ required_error: `${label} is required`, invalid_type_error: `${label} must be text` })
+    .string(typeErrors({ required: `${label} is required`, invalid: `${label} must be text` }))
     .transform(clean(false))
     .superRefine((v, ctx) => {
       const message = !v
@@ -36,11 +37,11 @@ const nameHalf = (label: string) =>
 const name = z
   .object(
     { mr: nameHalf('Name (Marathi)'), en: nameHalf('Name (English)') },
-    { required_error: 'Name is required', invalid_type_error: 'Name must have Marathi and English text' },
+    typeErrors({ required: 'Name is required', invalid: 'Name must have Marathi and English text' }),
   )
   .strict();
 
-const isActive = z.boolean({ invalid_type_error: 'Status must be true or false' });
+const isActive = z.boolean(typeErrors({ invalid: 'Status must be true or false' }));
 
 /*
  * The profile behind the website's "View Profile" button. Unlike the position, each field may be
@@ -52,7 +53,7 @@ const isActive = z.boolean({ invalid_type_error: 'Status must be true or false' 
 const experience = z
   .object(
     { mr: text('Experience (Marathi)', 1000), en: text('Experience (English)', 1000) },
-    { invalid_type_error: 'Experience must have Marathi and English text' },
+    typeErrors({ invalid: 'Experience must have Marathi and English text' }),
   )
   .strict();
 
@@ -95,7 +96,7 @@ const listHalf = (label: string) =>
   z
     .array(
       z
-        .string({ invalid_type_error: `${label}: each item must be text` })
+        .string(typeErrors({ invalid: `${label}: each item must be text` }))
         .transform(listItems)
         .superRefine((lines, ctx) => {
           if (lines.some((l) => l.length > MAX_LIST_ITEM_LENGTH))
@@ -106,7 +107,7 @@ const listHalf = (label: string) =>
           if (lines.some(hasControl))
             ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${label} contains characters that are not allowed` });
         }),
-      { required_error: `${label} is required`, invalid_type_error: `${label} must be a list of items` },
+      typeErrors({ required: `${label} is required`, invalid: `${label} must be a list of items` }),
     )
     .superRefine((items, ctx) => {
       if (items.flat().length > MAX_LIST_ITEMS)
@@ -118,7 +119,7 @@ const listPair = (label: string) =>
   z
     .object(
       { mr: listHalf(`${label} (Marathi)`), en: listHalf(`${label} (English)`) },
-      { invalid_type_error: `${label} must have Marathi and English lists` },
+      typeErrors({ invalid: `${label} must have Marathi and English lists` }),
     )
     .strict();
 
@@ -140,7 +141,10 @@ const designation = optionalPair('Position', 300);
  * not deleted) is checked by the service, with the same message.
  */
 export const CHOOSE_GROUP = 'Choose an existing group';
-const groupId = z.string({ invalid_type_error: CHOOSE_GROUP }).uuid(CHOOSE_GROUP).nullable();
+const groupId = z
+  .string(typeErrors({ invalid: CHOOSE_GROUP }))
+  .guid(CHOOSE_GROUP)
+  .nullable();
 
 /*
  * Create and update accept either a JSON body or multipart/form-data with the same JSON in a `data`
@@ -170,7 +174,7 @@ export const updateMemberSchema = {
       ...profileFields,
       displayOrder: displayOrder.optional(),
       isActive: isActive.optional(),
-      removePhoto: z.boolean({ invalid_type_error: 'removePhoto must be true or false' }).optional(),
+      removePhoto: z.boolean(typeErrors({ invalid: 'removePhoto must be true or false' })).optional(),
       expectedUpdatedAt: expectedUpdatedAt.optional(),
     })
     .strict(),
@@ -185,7 +189,7 @@ export const reorderSchema = {
   body: z
     .object({
       ids: z
-        .array(uuid, { required_error: 'ids is required' })
+        .array(uuid, typeErrors({ required: 'ids is required' }))
         .min(1, 'ids must list the members')
         .max(500, 'Too many members')
         .refine((ids) => new Set(ids).size === ids.length, 'Each member may appear only once'),
@@ -217,7 +221,7 @@ export const groupOrderSchema = {
   body: z
     .object({
       ids: z
-        .array(uuid, { required_error: 'ids is required' })
+        .array(uuid, typeErrors({ required: 'ids is required' }))
         .min(1, 'ids must list the groups')
         .max(200, 'Too many groups')
         .refine((ids) => new Set(ids).size === ids.length, 'Each group may appear only once'),

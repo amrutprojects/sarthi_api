@@ -18,7 +18,7 @@ for (const d of MASTER_LIST) {
     schemaName,
     z
       .object({
-        id: z.string().uuid(),
+        id: z.string().guid(),
         code: z.string(),
         name: z.string(),
         description: z.string().nullable(),
@@ -33,7 +33,7 @@ for (const d of MASTER_LIST) {
   );
   const Option = registry.register(
     `${schemaName}Option`,
-    z.object({ id: z.string().uuid(), code: z.string(), name: z.string(), ...mandatory, ...english }).strict(),
+    z.object({ id: z.string().guid(), code: z.string(), name: z.string(), ...mandatory, ...english }).strict(),
   );
   const path = `/${d.path}`;
   const tag = d.plural;

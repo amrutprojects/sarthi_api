@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, statusBody } from '../../shared/validation/common.validation';
 import { listQueryAscSchema } from '../../shared/utils/pagination';
 
@@ -22,7 +23,7 @@ const bilingual = (max: number, label: string) =>
 const question = bilingual(500, 'Question');
 const answer = bilingual(2000, 'Answer');
 const displayOrder = z.coerce
-  .number({ invalid_type_error: 'Enter a whole number' })
+  .number(typeErrors({ invalid: 'Enter a whole number' }))
   .int('Enter a whole number')
   .min(0, 'Display order cannot be negative')
   .max(9999, 'Display order must be at most 9999');

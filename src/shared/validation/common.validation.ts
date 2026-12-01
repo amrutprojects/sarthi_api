@@ -1,7 +1,11 @@
 import { z } from 'zod';
 
 /* Messages without their own text come from the global error map (error-map.ts), which names the field. */
-export const uuid = z.string().uuid();
+/*
+ * Ids are checked with guid(), the 8-4-4-4-12 hex pattern Zod 3's uuid() used. Zod 4's uuid() also requires the RFC 9562
+ * version and variant digits, which would refuse ids that were accepted before.
+ */
+export const uuid = z.string().guid();
 export const idParams = z.object({ id: uuid });
 
 /* Params of a nested route segment: parentIdParams('stateId') validates { stateId: <uuid> }. */
@@ -73,10 +77,20 @@ export const optionalText = (max: number) => optional(z.string().trim().max(max)
 
 export const optionalUuid = optional(uuid);
 
-export const optionalPinCode = optional(z.string().trim().regex(/^\d{6}$/, 'Enter a 6-digit PIN code'));
+export const optionalPinCode = optional(
+  z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter a 6-digit PIN code'),
+);
 
 /* Indian mobile number: 10 digits starting 6–9. */
-export const optionalMobile = optional(z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number'));
+export const optionalMobile = optional(
+  z
+    .string()
+    .trim()
+    .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit mobile number'),
+);
 
 /* Mobile, or a landline with its STD code (0XX-XXXXXXX); spaces are dropped before the check. */
 export const optionalPhone = z.preprocess(
@@ -97,12 +111,7 @@ export const optionalHttpsUrl = (max = 500) =>
   );
 
 /* Whole number in a range. Multipart and query values arrive as strings, so they are coerced. */
-export const wholeNumber = (min: number, max: number) =>
-  z.coerce
-    .number()
-    .int()
-    .min(min)
-    .max(max);
+export const wholeNumber = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
 
 export const optionalWholeNumber = (min: number, max: number) => optional(wholeNumber(min, max));
 
@@ -110,7 +119,10 @@ export const optionalWholeNumber = (min: number, max: number) => optional(wholeN
 export const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a date as YYYY-MM-DD')
-  .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v), 'Enter a valid date');
+  .refine(
+    (v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v),
+    'Enter a valid date',
+  );
 
 export const optionalIsoDate = optional(isoDate);
 
