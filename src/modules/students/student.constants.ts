@@ -504,6 +504,8 @@ export type IssueCode = keyof typeof ISSUE_CODES;
 export const STUDENT_SOURCE = {
   IMPORT: 'IMPORT',
   PUBLIC_REGISTRATION: 'PUBLIC_REGISTRATION',
+  /* An IPP application at its final approval in Sarthi (src/modules/ipp-approvals/ipp-students.ts). */
+  IPP: 'IPP',
 } as const;
 
 /*

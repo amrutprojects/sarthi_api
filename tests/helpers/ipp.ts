@@ -214,6 +214,13 @@ export async function resetIpp(): Promise<void> {
     `TRUNCATE "ipp_decisions", "ipp_approval_events", "ipp_messages", "ipp_applications", "ipp_batches", "audit_logs", "idempotency_keys"`,
   );
   await AppDataSource.query(`DELETE FROM "panel_settings" WHERE "key" = 'ipp.head_office_approval'`);
+  await removeIppStudents();
+}
+
+/* The students that final approvals added to the register (ipp-students.ts), with their LMS links. */
+export async function removeIppStudents(): Promise<void> {
+  await AppDataSource.query(`DELETE FROM "student_lms_link" WHERE "studentId" IN (SELECT "id" FROM "students" WHERE "source" = 'IPP')`);
+  await AppDataSource.query(`DELETE FROM "students" WHERE "source" = 'IPP'`);
 }
 
 export const stageOf = async (id: string): Promise<string> =>

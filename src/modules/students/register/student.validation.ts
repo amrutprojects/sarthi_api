@@ -13,7 +13,7 @@ export const listStudentsSchema = {
     track: z.string().max(TRACK_CODE_MAX).optional().describe('Track code (e.g. T03), or none (TBC also accepted) for "to be confirmed"'),
     batch: uuid.optional().describe('Import batch id'),
     /* Imported students and registrations share the students table; omit for both. */
-    source: z.enum([STUDENT_SOURCE.IMPORT, STUDENT_SOURCE.PUBLIC_REGISTRATION]).optional(),
+    source: z.enum([STUDENT_SOURCE.IMPORT, STUDENT_SOURCE.PUBLIC_REGISTRATION, STUDENT_SOURCE.IPP]).optional(),
     bucket: z
       .enum(STUDENT_BUCKETS)
       .optional()

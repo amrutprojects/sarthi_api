@@ -8,3 +8,6 @@ export * from './import/import-batch.entity';
 export * from './import/import-row.entity';
 export * from './register/student.service';
 export * from './register/student.entity';
+/* For src/modules/ipp-approvals, which adds final-approved IPP applications to the register. */
+export { loadGeographyLookup, type GeographyLookup } from './import/geography';
+export { allocateRegistrationNumber, REGISTRATION_NUMBER_LOCK, REGISTRATION_NUMBER_RE } from './registration/registration-number';

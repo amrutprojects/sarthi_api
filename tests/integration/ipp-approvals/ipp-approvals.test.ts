@@ -17,6 +17,7 @@ import {
   ippCall,
   MESSAGES,
   NASHIK,
+  removeIppStudents,
   resetIpp,
   restoreLink,
   seedDistricts,
@@ -66,6 +67,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   restoreLink();
+  await removeIppStudents();
   await teardownTestApp();
 });
 beforeEach(resetIpp);
@@ -124,7 +126,8 @@ describe('the whole chain', () => {
     expect(trail.map((a) => [a.actorUserId, a.resourceId, a.details])).toEqual([
       [pune.user.id, id, { from: 'DIVISION', to: 'COEP' }],
       [coep.user.id, id, { from: 'COEP', to: 'HEAD_OFFICE' }],
-      [head.user.id, id, { from: 'HEAD_OFFICE', to: 'APPROVED' }],
+      /* The final approval added the student to the register, for the LMS (ipp-students.test.ts). */
+      [head.user.id, id, { from: 'HEAD_OFFICE', to: 'APPROVED', studentsAdded: 1 }],
     ]);
     expect(JSON.stringify(trail)).not.toMatch(/Asha|example\.invalid/);
   });

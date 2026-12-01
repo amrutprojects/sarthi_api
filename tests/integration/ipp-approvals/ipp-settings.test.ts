@@ -13,6 +13,7 @@ import {
   divisionalOfficer,
   events,
   NASHIK,
+  removeIppStudents,
   resetIpp,
   restoreLink,
   seedDistricts,
@@ -56,6 +57,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   restoreLink();
+  await removeIppStudents();
   await teardownTestApp();
 });
 beforeEach(resetIpp);

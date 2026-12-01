@@ -145,6 +145,26 @@ A file that stops coming for `IPP_HTTP_TIMEOUT_MS` is cut. Every file passed on 
 
 **Audit** (no personal data): `ipp.application.approve`, `ipp.application.approve-many`, `ipp.batch.approve`, `ipp.application.reject`,
 `ipp.document.view`, `ipp.head-office.update`, `ipp.officer.districts`, `ipp.link.retry`. IPP's messages are in `ipp_messages` and the history.
+An approval that added students says how many (`studentsAdded`).
+
+## To the LMS
+
+The final approval sends the student to the LMS: the Head Officer's approval while Head Office approval is on, the Super Admin's while it is off
+(COEP's approval then still goes to the Super Admin first). Earlier levels send nothing; applications final-approved before this existed stay as
+they were.
+
+1. In the transaction of the approval (`ipp-students.ts`), each application that reaches `APPROVED` joins the student register: a `students` row
+   with `source = 'IPP'`, `status = 'RECEIVED'`, `externalStatus = 'APPROVED'`, `approvedAt` = the decision, `sourceRecordId = 'IPP:<registration id>'`
+   (one student per application; never a second), the registration number IPP gave the application when Sarthi has no student with it (else a
+   new one), and the form's answers matched against the masters as an import's are (district and taluka, the region = course centre code and
+   division, caste, education, the technology → track code). Documents become `{ supplied: true }` flags; the files stay in IPP. Aadhaar: the
+   last four digits only (IPP sends the number masked).
+2. After the commit, one cycle of the LMS sync runs at once (`triggerLmsSync`; otherwise the next poll, `LMS_SYNC_INTERVAL_SECONDS`). The sync sends
+   the student with the existing LMS student API (`POST /tenant/v1/students`), the same record and rules as for imported and registered students
+   (docs/lms-sync): its status (`student_lms_link`: SENT, SYNCED, FAILED with `lastErrorCode`, …) shows on the student. Nothing is sent while
+   `LMS_SYNC_ENABLED` is off; the student is sent once it is switched on.
+3. The LMS requires fields IPP's form may leave empty (landmark, taluka): such a student is `FAILED` with `MISSING_REQUIRED_FIELDS` until it is
+   completed on the student's page in Sarthi; the edit sends it again.
 
 ## Settings and deployment
 

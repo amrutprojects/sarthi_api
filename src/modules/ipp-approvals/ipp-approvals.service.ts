@@ -30,6 +30,7 @@ import {
 import type { ListApplicationsQuery, ListBatchesQuery } from './ipp-approvals.validation';
 import { ippHeadOfficeService } from './ipp-head-office.service';
 import { kickIppLink } from './ipp-outbox.runtime';
+import { ippStudentsService } from './ipp-students';
 
 /*
  * Reading and deciding the student forms of IPP (docs/ipp-approvals.md). A decision locks the application, checks the
@@ -40,6 +41,12 @@ export interface DecidedMany {
   approved: number;
   skipped: number;
   applications: { id: string; stage: Stage; stageLabel: string }[];
+}
+
+/* What store() did: the moves, and how many final-approved applications were added to the student register. */
+interface Stored {
+  done: DecidedMany['applications'];
+  students: number;
 }
 
 /* A rejection has its reason (3–500 characters); an approval has one when it is a second approval (null when not given). */
@@ -140,22 +147,24 @@ class IppApprovalsService {
 
   private async decideOne(req: Request, id: string, decision: Decision): Promise<ApplicationDetailDto> {
     const auth = req.auth!;
-    await AppDataSource.transaction(async (m) => {
+    const students = await AppDataSource.transaction(async (m) => {
       const headOffice = await ippHeadOfficeService.holdAndRead(m);
       const access = accessOf(auth, headOffice);
       const rows = await repository.lockDecidable(m, access, { ids: [id] });
       if (!rows.length) throw (await repository.isVisible(access, id, m)) ? notYours() : notFound('Application');
       assertReasons(rows, decision, false);
-      const [done] = await this.store(m, auth, rows, decision, headOffice);
+      const stored = await this.store(m, auth, rows, decision, headOffice);
       await auditService.recordInTx(m, req, {
         action: decision.event === 'APPROVED' ? IPP_AUDIT.APPROVE : IPP_AUDIT.REJECT,
         resource: 'ipp_application',
         resourceId: id,
         /* Not the reason: free text, kept in the history only. */
-        details: { from: rows[0].stage, to: done.stage },
+        details: { from: rows[0].stage, to: stored.done[0].stage, ...(stored.students ? { studentsAdded: stored.students } : {}) },
       });
+      return stored.students;
     });
     kickIppLink();
+    if (students) ippStudentsService.sendToLms();
     return this.application(auth, id);
   }
 
@@ -169,19 +178,25 @@ class IppApprovalsService {
       const headOffice = await ippHeadOfficeService.holdAndRead(m);
       const rows = await repository.lockDecidable(m, accessOf(auth, headOffice), { ids });
       assertReasons(rows, { event: 'APPROVED', reason }, true);
-      const done = await this.store(m, auth, rows, { event: 'APPROVED', reason }, headOffice);
+      const { done, students } = await this.store(m, auth, rows, { event: 'APPROVED', reason }, headOffice);
       const skipped = ids.length - done.length;
       if (done.length)
         await auditService.recordInTx(m, req, {
           action: IPP_AUDIT.APPROVE_MANY,
           resource: 'ipp_application',
           resourceId: null,
-          details: { approved: done.length, skipped, applicationIds: done.map((d) => d.id) },
+          details: {
+            approved: done.length,
+            skipped,
+            applicationIds: done.map((d) => d.id),
+            ...(students ? { studentsAdded: students } : {}),
+          },
         });
-      return { approved: done.length, skipped, applications: done };
+      return { result: { approved: done.length, skipped, applications: done }, students };
     });
-    if (result.approved) kickIppLink();
-    return result;
+    if (result.result.approved) kickIppLink();
+    if (result.students) ippStudentsService.sendToLms();
+    return result.result;
   }
 
   /*
@@ -196,29 +211,33 @@ class IppApprovalsService {
       if (!(await repository.isBatchVisible(access, batchId, m))) throw notFound('Batch');
       const rows = await repository.lockDecidable(m, access, { batchId });
       assertReasons(rows, { event: 'APPROVED', reason }, true);
-      const done = await this.store(m, auth, rows, { event: 'APPROVED', reason }, headOffice);
+      const { done, students } = await this.store(m, auth, rows, { event: 'APPROVED', reason }, headOffice);
       if (done.length)
         await auditService.recordInTx(m, req, {
           action: IPP_AUDIT.APPROVE_BATCH,
           resource: 'ipp_batch',
           resourceId: batchId,
-          details: { approved: done.length, applicationIds: done.map((d) => d.id) },
+          details: { approved: done.length, applicationIds: done.map((d) => d.id), ...(students ? { studentsAdded: students } : {}) },
         });
-      return { approved: done.length, skipped: 0, applications: done };
+      return { result: { approved: done.length, skipped: 0, applications: done }, students };
     });
-    if (result.approved) kickIppLink();
-    return result;
+    if (result.result.approved) kickIppLink();
+    if (result.students) ippStudentsService.sendToLms();
+    return result.result;
   }
 
-  /* The new stage, the history and the message to IPP of the locked applications. */
+  /*
+   * The new stage, the history and the message to IPP of the locked applications; the ones that reach their final
+   * approval (APPROVED) also join the student register, for the LMS (ipp-students.ts).
+   */
   private async store(
     m: EntityManager,
     auth: AuthUser,
     rows: { id: string; stage: Level; decidedHere?: boolean }[],
     decision: Decision,
     headOffice: boolean,
-  ): Promise<DecidedMany['applications']> {
-    if (!rows.length) return [];
+  ): Promise<Stored> {
+    if (!rows.length) return { done: [], students: 0 };
     const approve = decision.event === 'APPROVED';
     const moves = rows.map((r) => ({ id: r.id, from: r.stage, to: approve ? approveTo(r.stage, headOffice) : rejectTo(r.stage) }));
     const ids = moves.map((x) => x.id);
@@ -247,7 +266,9 @@ class IppApprovalsService {
          FROM unnest($1::uuid[], $2::varchar[], $3::varchar[], $4::varchar[]) WITH ORDINALITY AS t("id", "from", "to", "role", "n") ORDER BY t."n"`,
       [ids, from, to, roles, approve ? 'APPROVE' : 'REJECT', decision.reason, auth.name, at],
     );
-    return moves.map((x) => ({ id: x.id, stage: x.to, stageLabel: STAGE_LABELS[x.to] }));
+    const finals = moves.filter((x) => x.to === 'APPROVED').map((x) => x.id);
+    const students = finals.length ? await ippStudentsService.addApproved(m, finals, at) : 0;
+    return { done: moves.map((x) => ({ id: x.id, stage: x.to, stageLabel: STAGE_LABELS[x.to] })), students };
   }
 }
 

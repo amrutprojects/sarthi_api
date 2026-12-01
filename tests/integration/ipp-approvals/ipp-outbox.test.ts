@@ -11,6 +11,7 @@ import {
   divisionalOfficer,
   FakeIpp,
   IPP_SECRET,
+  removeIppStudents,
   resetIpp,
   restoreLink,
   seedDistricts,
@@ -53,6 +54,7 @@ afterAll(async () => {
   await stopIppLinkPoller();
   restoreLink();
   await fake.stop();
+  await removeIppStudents();
   await teardownTestApp();
 });
 beforeEach(async () => {

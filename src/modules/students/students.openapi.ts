@@ -139,7 +139,7 @@ const StudentDto = registry.register(
       aadhaar: z.string().nullable(),
       approvedAt: z.string().datetime().nullable(),
       importBatchId: z.string().uuid().nullable(),
-      source: z.enum(['IMPORT', 'PUBLIC_REGISTRATION']),
+      source: z.enum(['IMPORT', 'PUBLIC_REGISTRATION', 'IPP']),
       registrationNumber: z.string().nullable(),
       createdAt: z.string().datetime(),
       documents: z
@@ -503,7 +503,9 @@ const RegistrationDto = registry.register(
   'Registration',
   StudentDto.extend({
     importBatchId: z.string().uuid().nullable(),
-    source: z.enum(['IMPORT', 'PUBLIC_REGISTRATION']).describe('IMPORT = imported student; PUBLIC_REGISTRATION = registration'),
+    source: z
+      .enum(['IMPORT', 'PUBLIC_REGISTRATION', 'IPP'])
+      .describe('IMPORT = imported student; PUBLIC_REGISTRATION = registration; IPP = IPP application at its final approval'),
     isActive: z.boolean(),
     registrationNumber: z.string().nullable().describe('MMDDHHmmssSSSfff (registrations only)'),
     unmasked: z

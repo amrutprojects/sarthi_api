@@ -10,7 +10,7 @@ export type RegistrationSortField = (typeof REGISTRATION_SORT_FIELDS)[number];
 export const listRegistrationsSchema = {
   query: listQuerySchema(REGISTRATION_SORT_FIELDS).extend({
     status: z.enum([STUDENT_STATUS.REGISTRATION_PENDING]).optional(),
-    source: z.enum([STUDENT_SOURCE.IMPORT, STUDENT_SOURCE.PUBLIC_REGISTRATION]).optional().describe('Omit for both'),
+    source: z.enum([STUDENT_SOURCE.IMPORT, STUDENT_SOURCE.PUBLIC_REGISTRATION, STUDENT_SOURCE.IPP]).optional().describe('Omit for all'),
   }),
 };
 export type ListRegistrationsQuery = z.infer<typeof listRegistrationsSchema.query>;

@@ -237,6 +237,8 @@ describe('GET /students/summary', () => {
     expect(s.bySource).toEqual([
       { source: 'IMPORT', count: 6 },
       { source: 'PUBLIC_REGISTRATION', count: 3 },
+      /* Every known source is listed, an empty one at 0: IPP = final-approved IPP applications (ipp-students.ts). */
+      { source: 'IPP', count: 0 },
     ]);
 
     /* Every active region, zeros included, ordered by name. */
@@ -303,6 +305,7 @@ describe('GET /students/summary', () => {
     expect(s.bySource).toEqual([
       { source: 'IMPORT', count: 2 },
       { source: 'PUBLIC_REGISTRATION', count: 1 },
+      { source: 'IPP', count: 0 },
     ]);
     const centre = (code: string) => s.byCentre.find((c: { code: string }) => c.code === code);
     expect(centre('NAG')).toMatchObject({ applications: 3, eligible: 3, enrolled: 0 });
