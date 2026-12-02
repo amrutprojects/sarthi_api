@@ -31,9 +31,10 @@ export interface LmsCountsRow {
   late: number;
   absent: number;
   excused: number;
-  selfCheckIns: number;
-  geoCheckIns: number;
-  selfies: number;
+  /* null while the LMS hides how marks were made (REPORTS_HIDE_MARK_SOURCE): hidden is not zero. */
+  selfCheckIns: number | null;
+  geoCheckIns: number | null;
+  selfies: number | null;
   groupPhotos: number;
 }
 
@@ -74,9 +75,10 @@ export interface Counts {
   excused: number;
   /* present + late + absent + excused: the records the percentages are taken over. */
   marked: number;
-  selfCheckIns: number;
-  geoCheckIns: number;
-  selfies: number;
+  /* How the marks were made; null while the LMS hides it (a total is null when any of its rows is). */
+  selfCheckIns: number | null;
+  geoCheckIns: number | null;
+  selfies: number | null;
   groupPhotos: number;
 }
 
@@ -143,7 +145,11 @@ const ZERO: Counts = {
   selfies: 0,
   groupPhotos: 0,
 };
-const COUNT_KEYS = Object.keys(ZERO) as (keyof Counts)[];
+type MarkSourceKey = 'selfCheckIns' | 'geoCheckIns' | 'selfies';
+const MARK_SOURCE_KEYS: MarkSourceKey[] = ['selfCheckIns', 'geoCheckIns', 'selfies'];
+const COUNT_KEYS = (Object.keys(ZERO) as (keyof Counts)[]).filter(
+  (k): k is Exclude<keyof Counts, MarkSourceKey> => !MARK_SOURCE_KEYS.includes(k as MarkSourceKey),
+);
 
 const countsOf = (r: LmsCountsRow): Counts => ({
   batches: r.batches,
@@ -161,7 +167,14 @@ const countsOf = (r: LmsCountsRow): Counts => ({
 
 export function sumCounts(rows: Counts[]): Counts {
   const t = { ...ZERO };
-  for (const r of rows) for (const k of COUNT_KEYS) t[k] += r[k];
+  for (const r of rows) {
+    for (const k of COUNT_KEYS) t[k] += r[k];
+    for (const k of MARK_SOURCE_KEYS) {
+      const v = r[k];
+      const sum = t[k];
+      t[k] = v === null || sum === null ? null : sum + v;
+    }
+  }
   return t;
 }
 

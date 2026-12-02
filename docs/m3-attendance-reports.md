@@ -12,7 +12,9 @@ call). Batch level also reads `GET /tenant/v1/batches` (scope `stats.read`) to p
 
 The LMS answers codes and counts only: `{group_by, date_from, date_to, items: [{code, batches, sessions_held, present,
 late, absent, excused, self_check_ins, geo_check_ins, selfies, group_photos}]}`. No names, learners, pictures or
-locations reach Amrut.
+locations reach Amrut. While the LMS hides how marks were made (`REPORTS_HIDE_MARK_SOURCE`) it leaves out
+`self_check_ins`, `geo_check_ins` and `selfies`; the report then carries `null` for them in every row and in the
+totals (hidden is not zero), and the Panel shows "—".
 
 ## Endpoints (`src/modules/attendance-reports`)
 

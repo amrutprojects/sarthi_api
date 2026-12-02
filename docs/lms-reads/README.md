@@ -36,7 +36,7 @@ line, a response or the cache key. Errors keep the LMS's codes and request id, n
 | `/sessions?…` | `GET /sessions` | `live.view`, `offline.view`, `online.view`, `lms.view` | Offline / Online Training |
 | `/live-sessions?date&centreCode&batchCode&deliveryMode` | `GET /live-sessions` (API-110) | as `/sessions` | Live Training Monitor |
 | `/trainers?…` | `GET /trainers` | `trainers.view`, `tot.view`, `lms.view` | Trainers |
-| `/attendance?groupBy&dateFrom&dateTo&entityCode` | `GET /attendance` | `attendance.view`, `lms.view` | Attendance |
+| `/attendance?groupBy&dateFrom&dateTo&entityCode` (`groupBy`: `district`, `division`, `centre`, `batch` or `day`) | `GET /attendance` | `attendance.view`, `lms.view` | Attendance (and its day trend) |
 | `/courses?page&limit` | the courses of `GET /catalogue` (API-100) | `lms-courses.view`, `lms-course-modules.view`, `lms-track-variants.view`, `lms.view` | LMS Curriculum |
 | `/courses/:courseCode/curriculum` | `GET /courses/{course_code}/curriculum` | as `/courses` | LMS Curriculum |
 
@@ -93,13 +93,17 @@ services), so the shapes are new: the LMS wire fields in camelCase, with these c
 - **Trainer** `{ id, code, displayName, status, entityCode, centreCodes, batchCodes, updatedAt }` (no phone or e-mail;
   the LMS sends none).
 - **Attendance** `{ groupBy, dateFrom, dateTo, items: [{ code, batches, sessionsHeld, present, late, absent, excused,
-  selfCheckIns, geoCheckIns, selfies, groupPhotos }] }` (codes only, as the LMS sends them).
+  selfCheckIns, geoCheckIns, selfies, groupPhotos }] }` (codes only, as the LMS sends them). With `groupBy=day` there is
+  one item per day with a counted fact and `code` is the day (YYYY-MM-DD). `selfCheckIns`, `geoCheckIns` and `selfies`
+  are `null` while the LMS hides how marks were made (lms-api `REPORTS_HIDE_MARK_SOURCE`, decision TC-7): hidden is not
+  zero, so the Panel shows "—".
 - **Summary** `{ tenant, entity, entities, generatedAt, learners, batches, centresActive, trainersActive, attendance:
   { sessionsScheduled, recordsMarked, attended, attendancePercent }, outcomes, byCentre, byTrack, byBatch }`. The
   LMS leaves `learners`, `batches`, `outcomes` and the `by*` rows open-ended, so they are passed through with their
   keys camelCased.
 
-Mapping is tolerant: a missing LMS field becomes `null` (a count `0`, a list `[]`), and unknown LMS fields are
+Mapping is tolerant: a missing LMS field becomes `null` (a count `0`, except the attendance mark sources above, which
+stay `null`; a list `[]`), and unknown LMS fields are
 ignored, so additive LMS changes never break a screen.
 
 ## Errors

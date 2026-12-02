@@ -125,6 +125,26 @@ describe('buildReport', () => {
     expect(r.unplaced).toBe(0);
   });
 
+  it('keeps hidden mark sources null in rows and totals (hidden is not zero)', () => {
+    const hidden = { selfCheckIns: null, geoCheckIns: null, selfies: null };
+    const r = buildReport({
+      level: 'division',
+      filters: {},
+      masters,
+      lmsRows: [row('PUNE', { present: 4, groupPhotos: 1, ...hidden }), row('NAGPUR', { present: 2, ...hidden })],
+    });
+    expect(r.rows[0]).toMatchObject({ ...hidden, groupPhotos: 0 });
+    expect(r.totals).toMatchObject({ present: 6, groupPhotos: 1, ...hidden });
+    /* Shown counts still add up. */
+    const shown = buildReport({
+      level: 'division',
+      filters: {},
+      masters,
+      lmsRows: [row('PUNE', { selfies: 2 }), row('NAGPUR', { selfies: 3 })],
+    });
+    expect(shown.totals.selfies).toBe(5);
+  });
+
   it('district level filtered by division keeps that division and counts the rows it cannot place', () => {
     const r = buildReport({
       level: 'district',

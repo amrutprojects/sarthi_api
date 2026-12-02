@@ -3,7 +3,8 @@ import type { PaginationMeta } from '../../utils/api-response';
 /*
  * LMS /tenant/v1 answers (snake_case wire names, docs/openapi/tenant-v1.json on lms-api) → the Panel's camelCase
  * shapes (docs/lms-reads/README.md). Mapping is tolerant: a missing field becomes null (or 0 for a count, [] for a
- * list), so an additive LMS change never breaks a screen. Where an existing Panel endpoint already names the same
+ * list), so an additive LMS change never breaks a screen. A count the LMS may deliberately leave out (the attendance
+ * mark sources) becomes null, never 0. Where an existing Panel endpoint already names the same
  * fact, the same field name is used (the centre fields follow /lms/reference/centres: code, name, districtCode,
  * districtName, centreTypeName, isActive, sourceUpdatedAt).
  */
@@ -496,9 +497,13 @@ export interface LmsAttendanceRow {
   late: number;
   absent: number;
   excused: number;
-  selfCheckIns: number;
-  geoCheckIns: number;
-  selfies: number;
+  /*
+   * How the marks were made. null when the LMS leaves them out (REPORTS_HIDE_MARK_SOURCE on the LMS, decision TC-7):
+   * hidden is not zero, so the Panel shows "—" rather than 0.
+   */
+  selfCheckIns: number | null;
+  geoCheckIns: number | null;
+  selfies: number | null;
   groupPhotos: number;
 }
 
@@ -525,9 +530,9 @@ export function mapAttendance(raw: unknown): LmsAttendance {
         late: num(i.late),
         absent: num(i.absent),
         excused: num(i.excused),
-        selfCheckIns: num(i.self_check_ins),
-        geoCheckIns: num(i.geo_check_ins),
-        selfies: num(i.selfies),
+        selfCheckIns: numOrNull(i.self_check_ins),
+        geoCheckIns: numOrNull(i.geo_check_ins),
+        selfies: numOrNull(i.selfies),
         groupPhotos: num(i.group_photos),
       };
     }),

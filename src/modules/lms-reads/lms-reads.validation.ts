@@ -46,7 +46,8 @@ export const lmsLiveSessionsQuery = z.object({
 
 export const lmsAttendanceQuery = z
   .object({
-    groupBy: z.enum(['district', 'division', 'centre', 'batch']).default('district'),
+    /* `day`: one item per day with a counted fact, `code` = the day (YYYY-MM-DD); lms-api MT-A14 follow-up. */
+    groupBy: z.enum(['district', 'division', 'centre', 'batch', 'day']).default('district'),
     /* Default (LMS): the last 30 days; at most 366 days. */
     dateFrom: isoDate.optional(),
     dateTo: isoDate.optional(),

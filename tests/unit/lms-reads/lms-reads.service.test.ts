@@ -74,6 +74,9 @@ describe('lms-reads service', () => {
     await svc.liveSessions({ date: '2026-11-21', deliveryMode: 'ONLINE', centreCode: 'C1' });
     expect(urls[0]).toBe('https://lms.example.test/tenant/v1/attendance?date_from=2026-11-01&date_to=2026-11-21&group_by=batch');
     expect(urls[1]).toBe('https://lms.example.test/tenant/v1/live-sessions?centre_code=C1&date=2026-11-21&delivery_mode=ONLINE');
+    /* The day trend: group_by=day goes to the LMS as it is. */
+    await svc.attendance({ groupBy: 'day', dateFrom: '2026-11-01', dateTo: '2026-11-28' });
+    expect(urls[2]).toBe('https://lms.example.test/tenant/v1/attendance?date_from=2026-11-01&date_to=2026-11-28&group_by=day');
   });
 
   it('rebuilds the client (and drops the cache) when the configuration changes', async () => {
