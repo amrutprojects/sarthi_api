@@ -30,7 +30,7 @@ import {
 import type { ListApplicationsQuery, ListBatchesQuery } from './ipp-approvals.validation';
 import { ippHeadOfficeService } from './ipp-head-office.service';
 import { kickIppLink } from './ipp-outbox.runtime';
-import { ippStudentsService } from './ipp-students';
+import { ippStudentsService, type IppStudentRefs } from './ipp-students';
 
 /*
  * Reading and deciding the student forms of IPP (docs/ipp-approvals.md). A decision locks the application, checks the
@@ -147,13 +147,14 @@ class IppApprovalsService {
 
   private async decideOne(req: Request, id: string, decision: Decision): Promise<ApplicationDetailDto> {
     const auth = req.auth!;
+    const refs = await this.refsFor(auth, decision.event);
     const students = await AppDataSource.transaction(async (m) => {
       const headOffice = await ippHeadOfficeService.holdAndRead(m);
       const access = accessOf(auth, headOffice);
       const rows = await repository.lockDecidable(m, access, { ids: [id] });
       if (!rows.length) throw (await repository.isVisible(access, id, m)) ? notYours() : notFound('Application');
       assertReasons(rows, decision, false);
-      const stored = await this.store(m, auth, rows, decision, headOffice);
+      const stored = await this.store(m, auth, rows, decision, headOffice, refs);
       await auditService.recordInTx(m, req, {
         action: decision.event === 'APPROVED' ? IPP_AUDIT.APPROVE : IPP_AUDIT.REJECT,
         resource: 'ipp_application',
@@ -174,11 +175,12 @@ class IppApprovalsService {
    */
   async approveMany(req: Request, ids: string[], reason: string | null): Promise<DecidedMany> {
     const auth = req.auth!;
+    const refs = await this.refsFor(auth, 'APPROVED');
     const result = await AppDataSource.transaction(async (m) => {
       const headOffice = await ippHeadOfficeService.holdAndRead(m);
       const rows = await repository.lockDecidable(m, accessOf(auth, headOffice), { ids });
       assertReasons(rows, { event: 'APPROVED', reason }, true);
-      const { done, students } = await this.store(m, auth, rows, { event: 'APPROVED', reason }, headOffice);
+      const { done, students } = await this.store(m, auth, rows, { event: 'APPROVED', reason }, headOffice, refs);
       const skipped = ids.length - done.length;
       if (done.length)
         await auditService.recordInTx(m, req, {
@@ -205,13 +207,14 @@ class IppApprovalsService {
    */
   async approveBatch(req: Request, batchId: string, reason: string | null): Promise<DecidedMany> {
     const auth = req.auth!;
+    const refs = await this.refsFor(auth, 'APPROVED');
     const result = await AppDataSource.transaction(async (m) => {
       const headOffice = await ippHeadOfficeService.holdAndRead(m);
       const access = accessOf(auth, headOffice);
       if (!(await repository.isBatchVisible(access, batchId, m))) throw notFound('Batch');
       const rows = await repository.lockDecidable(m, access, { batchId });
       assertReasons(rows, { event: 'APPROVED', reason }, true);
-      const { done, students } = await this.store(m, auth, rows, { event: 'APPROVED', reason }, headOffice);
+      const { done, students } = await this.store(m, auth, rows, { event: 'APPROVED', reason }, headOffice, refs);
       if (done.length)
         await auditService.recordInTx(m, req, {
           action: IPP_AUDIT.APPROVE_BATCH,
@@ -227,6 +230,17 @@ class IppApprovalsService {
   }
 
   /*
+   * The masters a final approval matches the form against (ipp-students.ts), read before the decision's transaction so
+   * that the transaction uses its one connection alone. Only for an approval by someone who can give a final approval
+   * (Head Officer, or Super Admin): the switch is read again inside the transaction, so both final levels count here.
+   */
+  private async refsFor(auth: AuthUser, event: Decision['event']): Promise<IppStudentRefs | undefined> {
+    if (event !== 'APPROVED') return undefined;
+    const { levels } = accessOf(auth, true);
+    return levels.some((l) => l === 'HEAD_OFFICE' || l === 'SUPER_ADMIN') ? ippStudentsService.loadRefs() : undefined;
+  }
+
+  /*
    * The new stage, the history and the message to IPP of the locked applications; the ones that reach their final
    * approval (APPROVED) also join the student register, for the LMS (ipp-students.ts).
    */
@@ -236,6 +250,7 @@ class IppApprovalsService {
     rows: { id: string; stage: Level; decidedHere?: boolean }[],
     decision: Decision,
     headOffice: boolean,
+    refs?: IppStudentRefs,
   ): Promise<Stored> {
     if (!rows.length) return { done: [], students: 0 };
     const approve = decision.event === 'APPROVED';
@@ -267,7 +282,7 @@ class IppApprovalsService {
       [ids, from, to, roles, approve ? 'APPROVE' : 'REJECT', decision.reason, auth.name, at],
     );
     const finals = moves.filter((x) => x.to === 'APPROVED').map((x) => x.id);
-    const students = finals.length ? await ippStudentsService.addApproved(m, finals, at) : 0;
+    const students = finals.length ? await ippStudentsService.addApproved(m, finals, at, refs) : 0;
     return { done: moves.map((x) => ({ id: x.id, stage: x.to, stageLabel: STAGE_LABELS[x.to] })), students };
   }
 }

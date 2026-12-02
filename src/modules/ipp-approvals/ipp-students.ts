@@ -194,10 +194,20 @@ class IppStudentsService {
   constructor(private readonly refs: () => Promise<IppStudentRefs> = loadRefs) {}
 
   /*
-   * Adds the given final-approved applications to the student register (in the caller's transaction). An application
-   * that already has its student is skipped. Returns how many students were added.
+   * The masters, read before the decision's transaction begins (ippApprovalsService). Read inside it they would take
+   * more connections from the pool while the transaction holds one: many final approvals at once could then each hold a
+   * connection and wait for another, until they time out.
    */
-  async addApproved(m: EntityManager, applicationIds: string[], approvedAt: Date): Promise<number> {
+  loadRefs(): Promise<IppStudentRefs> {
+    return this.refs();
+  }
+
+  /*
+   * Adds the given final-approved applications to the student register (in the caller's transaction, which it uses
+   * alone: `refs` from loadRefs() before the transaction). An application that already has its student is skipped.
+   * Returns how many students were added.
+   */
+  async addApproved(m: EntityManager, applicationIds: string[], approvedAt: Date, preloaded?: IppStudentRefs): Promise<number> {
     if (!applicationIds.length) return 0;
     const rows: IppApprovedRow[] = await m.query(
       `SELECT a."id", a."registrationId", a."registrationNumber", a."name", a."email", a."mobile", a."aadhaarMasked",
@@ -217,7 +227,8 @@ class IppStudentsService {
     const todo = rows.filter((r) => !have.has(ippSourceRecordId(r.registrationId)));
     if (!todo.length) return 0;
 
-    const refs = await this.refs();
+    /* Only a caller that read none loads them here (a direct call outside a busy decision). */
+    const refs = preloaded ?? (await this.refs());
     const students = m.getRepository(Student);
     for (const app of todo) {
       const [{ n }] = (await m.query(`SELECT nextval('students_code_seq') AS n`)) as { n: string }[];
