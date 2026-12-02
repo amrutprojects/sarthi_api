@@ -7,7 +7,8 @@
  * - The tenant API key goes in the X-Api-Key header and nowhere else: never in a URL, an error, a log line or a cache
  *   key. Errors carry the kind of failure, the HTTP status, the LMS error code, field codes and the LMS request id.
  * - Every call has a timeout (AbortController). A Panel screen waits on it, so there is no retry loop: a failed read
- *   fails fast with a clear code (LMS_TIMEOUT, LMS_UNREACHABLE, LMS_UNAVAILABLE, LMS_KEY_REJECTED …).
+ *   fails fast with a clear code (LMS_TIMEOUT, LMS_UNREACHABLE, LMS_UNAVAILABLE, LMS_KEY_REJECTED …). A 403 whose details
+ *   name `scope` / `missing_scope` (tenant-api.md §1) is LMS_SCOPE_MISSING: the key works but lacks this read's scope.
  * - Short in-memory cache per path + query (cacheTtlMs; 0 = off). Concurrent identical reads share one call. When the
  *   LMS sends an ETag, a stale entry is revalidated with If-None-Match and a 304 renews it without a body. (The
  *   tenant API answers `Cache-Control: no-store` without an ETag today, so in practice the TTL alone applies; the
@@ -22,6 +23,7 @@ export type LmsReadErrorCode =
   | 'LMS_UNAVAILABLE'
   | 'LMS_RATE_LIMITED'
   | 'LMS_KEY_REJECTED'
+  | 'LMS_SCOPE_MISSING'
   | 'LMS_NOT_FOUND'
   | 'LMS_QUERY_REJECTED'
   | 'LMS_BAD_ANSWER'
@@ -117,6 +119,8 @@ export function errorFromStatus(status: number, json: unknown, retryAfter?: stri
   const lmsCode = env.code ?? `HTTP_${status}`;
   const make = (code: LmsReadErrorCode, message: string, retry?: number) =>
     new LmsReadError(message, code, status, lmsCode, env.details, env.requestId, retry);
+  if (status === 403 && env.details.some((d) => d.field === 'scope' && d.code === 'missing_scope'))
+    return make('LMS_SCOPE_MISSING', `The Amrut tenant key lacks the scope of this read (403 ${lmsCode})`);
   if (status === 401 || status === 403) return make('LMS_KEY_REJECTED', `The LMS refused the Amrut tenant key (${status} ${lmsCode})`);
   if (status === 404) return make('LMS_NOT_FOUND', `The LMS has no such read (404 ${lmsCode})`);
   if (status === 400 || status === 422) return make('LMS_QUERY_REJECTED', `The LMS refused the query (${status} ${lmsCode})`);

@@ -22,8 +22,10 @@ export class Role extends AppBaseEntity {
   isSystem!: boolean;
 
   /*
-   * Which application the role is for. ADMIN roles carry Admin Panel permissions (role_permissions); LMS roles carry
-   * LMS menus (role_lms_permissions, handed to the LMS at sign-in) and never any Admin Panel permission.
+   * Which application the role is for. ADMIN roles carry Admin Panel permissions (role_permissions); LMS roles never
+   * carry any Admin Panel permission. LMS roles carried LMS menus (role_lms_permissions) for the shared LMS sign-in,
+   * which was removed on 2 Dec 2026 (the LMS retired it): an LMS role grants nothing now. The column and the table
+   * stay as they are until the user decides to retire them.
    */
   @Column({ type: 'varchar', length: 10, default: 'ADMIN' })
   platform!: RolePlatform;

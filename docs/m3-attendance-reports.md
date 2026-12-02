@@ -40,8 +40,8 @@ Permissions (any one): `attendance.view`, `reports.view`, `lms.view`. The Panel 
 
 ## Code → name mapping
 
-- **District**: the LMS groups by the centre's district code — the Amrut District Master code it pulled through
-  `/integration/v1/reference` — or, when a centre has none, a key made from the district name (`AHILYANAGAR`), or
+- **District**: the LMS groups by the centre's district code — the LMS entity's own district code (ERD-1; the LMS no
+  longer pulls Amrut's reference data, and `/integration/v1/reference` was removed on 2 Dec 2026) — or, when a centre has none, a key made from the district name (`AHILYANAGAR`), or
   `NOT_SET`. Amrut matches the code to its District Master first, then by the same name key.
 - **Division**: Amrut's District Master has no division column. `MAHARASHTRA_DIVISIONS`
   (`attendance-reports.constants.ts`) holds the 6 divisions and 36 districts with the same codes, keys and aliases as the

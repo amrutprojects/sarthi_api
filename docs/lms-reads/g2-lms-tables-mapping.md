@@ -37,15 +37,15 @@ So G-2 is really two questions:
 | `lms_courses` | Course Master `/courses` | Read: API-100 `GET /catalogue` (courses); `course_code` on `/batches` | No write. |
 | `lms_course_modules` | Module Master `/course-modules` | Partly: `module_no` on `/sessions`; API-111 `/operations-summary` per-module progress | No module catalogue read. |
 | `lms_track_variants` + `_phases`, `_modules`, `_components`, `_oft_cards`, `_assessment_components`, `_readiness_gates` | Track Variant Master `/track-variants` | Partly: `track_code` on `/batches`, `/summary.by_track` | No read of variant structure. |
-| `role_lms_permissions` | LMS roles `/lms-access/*` | Not a copy: Amrut's own record of which LMS menus a Panel role opens (Panel users signing in to the LMS) | Out of scope for G-2 retirement. |
-| — (Admin Panel's own `districts`, `training_centres`, `technology_tracks`) | Reference Data `/reference` (read-only) | The opposite direction: the LMS pulls these from Amrut (`/integration/v1/reference`, API-122) | Not an LMS copy; keep. |
+| `role_lms_permissions` | (removed 2 Dec 2026) | Not a copy: was Amrut's record of which LMS menus a Panel role opened for the shared LMS sign-in, which the LMS retired | `/lms-access/*`, `/integration/v1/lms/*` and the screens are removed; the table is kept untouched (no destructive migration) until the user decides to drop it. |
+| — (Admin Panel's own `districts`, `training_centres`, `technology_tracks`) | Reference Data `/reference` (read-only) | Not read by the LMS any more: the LMS owns its centres, tracks and districts (ERD-1); the pull `/integration/v1/reference` (API-122) was removed on 2 Dec 2026 | Not an LMS copy; keep. |
 | — (no table; mock) | Dashboard KPIs, Executive, Today | `/summary` → `/api/v1/lms-reads/summary` | `?group_by=district\|centre\|month` (§2b) not built on the LMS yet. |
-| — (mock) | Batches, Batch detail | `/batches` → `/api/v1/lms-reads/batches` | `GET /batches/{batch_code}` (§2b) not built yet; filter the list meanwhile. |
-| — (mock) | Trainers, Trainer detail, ToT | `/trainers` → `/api/v1/lms-reads/trainers` | `/trainers/{code}`, `/tot` (§2b) not built yet. |
+| — | Batches, Batch detail | `/batches`, `/batches/{batch_code}` → `/api/v1/lms-reads/batches`, `/batches/:batchCode` | Built (2 Dec 2026). |
+| — | Trainers, Trainer detail, ToT | `/trainers`, `/trainers/{trainer_code}`, `/tot` → `/api/v1/lms-reads/trainers`, `/trainers/:trainerCode`, `/tot` | Built (2 Dec 2026). |
 | — (mock) | Live / Online / Offline sessions | `/sessions`, API-110 `/live-sessions` → `/api/v1/lms-reads/sessions`, `/live-sessions` | `?mode=&state=` on `/sessions` (§2b) not built; API-110 not merged on lms-api. |
 | — (mock) | Attendance | `/attendance` → `/api/v1/lms-reads/attendance` | `?group_by=day` (trend) not built yet. |
 | — (mock) | Training Centres (delivery view) | `/centres` → `/api/v1/lms-reads/centres` | — |
-| — (mock) | Progress, Lifecycle / At-risk, Assessments, Certification | §2b `/progress`, `/learners`, `/assessments/results`, `/certificates`; or §6 API-106/107/111 | Not read by this branch (not in the M1 item); a later step. |
+| — | Progress, Lifecycle / At-risk, Assessments, Certification | §2b `/progress`, `/learners`, `/assessments/results`, `/certificates` → `/api/v1/lms-reads/progress`, `/learner-progress`, `/learners`, `/assessment-results`, `/certificates` | Built (2 Dec 2026); learner names from Amrut's own register. |
 
 ## What G-2 would need to decide
 

@@ -4,8 +4,8 @@
  * tests/unit/attendance-reports).
  *
  * How codes are matched (docs/m3-attendance-reports.md):
- * - district: the LMS groups by the centre's district code (the Amrut District Master code it pulled through
- *   /integration/v1/reference) or, when a centre has none, a key made from the district name; NOT_SET when neither.
+ * - district: the LMS groups by the centre's district code (the LMS entity's own district code, ERD-1; the same codes
+ *   as the Amrut District Master) or, when a centre has none, a key made from the district name; NOT_SET when neither.
  *   A row is matched to an Amrut district by code first, then by that name key.
  * - division: the LMS's division codes (KONKAN, PUNE, …, NOT_MAPPED). An Amrut district is placed in a division by
  *   MAHARASHTRA_DIVISIONS (matched by district name key, alias or code).

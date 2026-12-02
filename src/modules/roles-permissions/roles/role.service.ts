@@ -53,7 +53,7 @@ export interface UpdateRoleInput {
   platform?: RolePlatform;
 }
 
-const LMS_ROLE_PERMISSIONS_REFUSED = 'An LMS role carries LMS menus, not Admin Panel permissions';
+const LMS_ROLE_PERMISSIONS_REFUSED = 'An LMS role cannot hold Admin Panel permissions';
 
 export class RoleService {
   async list(q: ListQuery<RoleSortField>): Promise<Paginated<PublicRoleDetail>> {
@@ -177,19 +177,13 @@ export class RoleService {
 
   /*
    * A role changes application only while it carries nothing of its current kind, so a switch never silently keeps
-   * (or drops) grants. System roles stay Admin Panel roles.
+   * (or drops) grants. System roles stay Admin Panel roles. An LMS role carries nothing any more (the LMS menus went
+   * with the shared LMS sign-in, removed 2 Dec 2026), so it may always become an Admin Panel role.
    */
   private async assertCanSwitchPlatform(role: Role, m: EntityManager): Promise<void> {
     if (role.isSystem) throw new AppError(HTTP_STATUS.FORBIDDEN, 'System roles stay Admin Panel roles', ERROR_CODES.PROTECTED_ROLE);
-    if (role.platform === 'ADMIN') {
-      if ((await roleRepository.findRolePermissionGrants(role.id, m)).length)
-        throw AppError.badRequest('Remove this role’s Admin Panel permissions before making it an LMS role');
-    } else {
-      const ticked: unknown[] = await m.query(`SELECT 1 FROM "role_lms_permissions" WHERE "roleId" = $1 AND "isDelete" = false LIMIT 1`, [
-        role.id,
-      ]);
-      if (ticked.length) throw AppError.badRequest('Untick this role’s LMS menus before making it an Admin Panel role');
-    }
+    if (role.platform === 'ADMIN' && (await roleRepository.findRolePermissionGrants(role.id, m)).length)
+      throw AppError.badRequest('Remove this role’s Admin Panel permissions before making it an LMS role');
   }
 
   /* Replaces the role's permission set atomically, with the anti-escalation checks of RbacService. */

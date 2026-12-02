@@ -5,7 +5,6 @@ import { ImportRow } from '../modules/students/import/import-row.entity';
 import { Permission } from '../modules/roles-permissions/permissions/permission.entity';
 import { RevokedToken } from '../modules/auth/revoked-token.entity';
 import { RoleMenuVisibility } from '../modules/roles-permissions/menu-visibility/role-menu-visibility.entity';
-import { RoleLmsPermission } from '../modules/lms-access/role-lms-permission.entity';
 import { RolePermission } from '../modules/roles-permissions/role-permission.entity';
 import { Role } from '../modules/roles-permissions/roles/role.entity';
 import { Student } from '../modules/students/register/student.entity';
@@ -32,7 +31,6 @@ export {
   Permission,
   RevokedToken,
   Role,
-  RoleLmsPermission,
   RoleMenuVisibility,
   RolePermission,
   Student,
@@ -52,7 +50,6 @@ export const ENTITIES = [
   AuditLog,
   RevokedToken,
   RoleMenuVisibility,
-  RoleLmsPermission,
   ImportBatch,
   ImportRow,
   Student,

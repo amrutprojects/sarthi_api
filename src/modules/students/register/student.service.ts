@@ -25,6 +25,24 @@ export async function centreNames(codes: (string | null)[]): Promise<Map<string,
   );
   return new Map(rows.map((r) => [r.code, r.name]));
 }
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* The most ids one call may look up (an LMS page holds at most 200 rows). */
+export const REGISTER_REFS_MAX = 200;
+
+/*
+ * Register name and code of live students by id, for rows read from the LMS (external_student_id = students.id).
+ * One bounded query on the primary key; ids that are not UUIDs are skipped. Name and code only, never a contact or ID.
+ */
+export async function registerRefs(ids: (string | null | undefined)[]): Promise<Map<string, { name: string; code: string }>> {
+  const wanted = [...new Set(ids.filter((id): id is string => !!id && UUID_RE.test(id)).map((id) => id.toLowerCase()))];
+  if (!wanted.length) return new Map();
+  if (wanted.length > REGISTER_REFS_MAX) throw new Error(`registerRefs: at most ${REGISTER_REFS_MAX} ids per call`);
+  const rows: { id: string; code: string; firstName: string; lastName: string }[] = await AppDataSource.query(
+    `SELECT "id", "code", "firstName", "lastName" FROM "students" WHERE "id" = ANY($1::uuid[]) AND NOT "isDelete"`,
+    [wanted],
+  );
+  return new Map(rows.map((r) => [r.id.toLowerCase(), { name: `${r.firstName} ${r.lastName}`.trim(), code: r.code }]));
+}
 /* Summary labels for a null track and a null caste / education reference. */
 const TRACK_TBC_NAME = 'To be confirmed';
 const NOT_RECORDED = 'Not recorded';
@@ -320,7 +338,11 @@ export class StudentService {
     if (!s) throw AppError.notFound(MESSAGES.notFound('Student'));
     /* The live batch, and `enrolled`, exactly as each list row carries them. */
     const batch = (await this.liveBatches([s.id])).get(s.id) ?? null;
-    return { ...publicStudent(s, { detail: true, names: await centreNames([s.centreCode]), tracks: await trackListService.load() }), enrolled: batch !== null && s.status === STUDENT_STATUS.RECEIVED && s.isActive, batch };
+    return {
+      ...publicStudent(s, { detail: true, names: await centreNames([s.centreCode]), tracks: await trackListService.load() }),
+      enrolled: batch !== null && s.status === STUDENT_STATUS.RECEIVED && s.isActive,
+      batch,
+    };
   }
 
   /* Templates: see import-template.ts (CSV, Excel with instructions, matching sample documents ZIP). */

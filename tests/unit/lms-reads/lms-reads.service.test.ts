@@ -107,13 +107,27 @@ describe('lms-reads service', () => {
     );
     const err = (await svc.trainers({ page: 1, limit: 10 }).catch((e: unknown) => e)) as AppError;
     expect(err).toBeInstanceOf(AppError);
-    expect(err).toMatchObject({ statusCode: 503, code: 'LMS_KEY_REJECTED' });
+    /* A missing scope names the read's own scope (trainers: stats.read), so the screen says which one to add. */
+    expect(err).toMatchObject({ statusCode: 503, code: 'LMS_SCOPE_MISSING' });
+    expect(err.message).toContain('"stats.read"');
     expect(err.details).toEqual([
-      { field: 'scope', message: 'missing_scope' },
-      { field: 'lmsCode', message: 'FORBIDDEN' },
+      { field: 'scope', message: 'stats.read' },
       { field: 'lmsRequestId', message: 'rq-9' },
     ]);
     expect(JSON.stringify({ ...err, message: err.message })).not.toContain(KEY);
+  });
+
+  it('maps a key refusal without a missing scope to LMS_KEY_REJECTED with the LMS codes', async () => {
+    const { svc } = service(
+      {},
+      () => new Response(JSON.stringify({ error: { code: 'EXTERNAL_KEY_INVALID', message: 'nope', request_id: 'rq-8' } }), { status: 401 }),
+    );
+    const err = (await svc.trainers({ page: 1, limit: 10 }).catch((e: unknown) => e)) as AppError;
+    expect(err).toMatchObject({ statusCode: 503, code: 'LMS_KEY_REJECTED' });
+    expect(err.details).toEqual([
+      { field: 'lmsCode', message: 'EXTERNAL_KEY_INVALID' },
+      { field: 'lmsRequestId', message: 'rq-8' },
+    ]);
   });
 
   it.each([

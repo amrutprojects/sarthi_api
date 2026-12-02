@@ -4,16 +4,29 @@ import { body, params, query } from '../../middleware/validate-request.middlewar
 import { asyncHandler } from '../../shared/http/async-handler';
 import { ApiResponse } from '../../utils/api-response';
 import { liveDataSettingService } from './live-data-setting.service';
+import { LMS_REGISTER_NAME_PERMISSIONS } from './lms-reads.constants';
 import { lmsReadsService, type LmsReadResult } from './lms-reads.service';
 import type {
   LiveDataBody,
+  LmsAssessmentResultsQuery,
   LmsAttendanceQuery,
+  LmsBatchParams,
+  LmsCertificatesQuery,
   LmsCourseParams,
   LmsCoursesQuery,
+  LmsDetailQuery,
+  LmsLearnerProgressQuery,
+  LmsLearnersQuery,
   LmsListQuery,
   LmsLiveSessionsQuery,
+  LmsProgressQuery,
   LmsSummaryQuery,
+  LmsTotQuery,
+  LmsTrainerParams,
 } from './lms-reads.validation';
+
+/* Learner rows carry register names only for a user who may open the student register (lms-reads.constants.ts). */
+const showNames = (req: Request): boolean => LMS_REGISTER_NAME_PERMISSIONS.some((c) => req.auth?.permissions.has(c) ?? false);
 
 /*
  * Every data answer carries where it came from: X-Lms-Fetched-At (when the LMS produced it) and X-Lms-Cache
@@ -84,5 +97,37 @@ export const lmsReadsController = {
   }),
   attendance: asyncHandler(async (req: Request, res: Response) => {
     send(res, await lmsReadsService.attendance(query<LmsAttendanceQuery>(req)), 'LMS attendance retrieved successfully');
+  }),
+  batchDetail: asyncHandler(async (req: Request, res: Response) => {
+    const r = await lmsReadsService.batchDetail(params<LmsBatchParams>(req).batchCode, query<LmsDetailQuery>(req));
+    send(res, r, 'LMS batch retrieved successfully');
+  }),
+  trainerDetail: asyncHandler(async (req: Request, res: Response) => {
+    const r = await lmsReadsService.trainerDetail(params<LmsTrainerParams>(req).trainerCode, query<LmsDetailQuery>(req));
+    send(res, r, 'LMS trainer retrieved successfully');
+  }),
+  tot: asyncHandler(async (req: Request, res: Response) => {
+    send(res, await lmsReadsService.tot(query<LmsTotQuery>(req)), 'LMS ToT batches retrieved successfully');
+  }),
+  progress: asyncHandler(async (req: Request, res: Response) => {
+    send(res, await lmsReadsService.progress(query<LmsProgressQuery>(req)), 'LMS progress retrieved successfully');
+  }),
+  learnerProgress: asyncHandler(async (req: Request, res: Response) => {
+    const r = await lmsReadsService.learnerProgress(query<LmsLearnerProgressQuery>(req), showNames(req));
+    send(res, r, 'LMS learner progress retrieved successfully');
+  }),
+  learners: asyncHandler(async (req: Request, res: Response) => {
+    send(res, await lmsReadsService.learners(query<LmsLearnersQuery>(req), showNames(req)), 'LMS learners retrieved successfully');
+  }),
+  assessmentResults: asyncHandler(async (req: Request, res: Response) => {
+    const r = await lmsReadsService.assessmentResults(query<LmsAssessmentResultsQuery>(req), showNames(req));
+    send(res, r, 'LMS assessment results retrieved successfully');
+  }),
+  certificates: asyncHandler(async (req: Request, res: Response) => {
+    send(
+      res,
+      await lmsReadsService.certificates(query<LmsCertificatesQuery>(req), showNames(req)),
+      'LMS certificates retrieved successfully',
+    );
   }),
 };

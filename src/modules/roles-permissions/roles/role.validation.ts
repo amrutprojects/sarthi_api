@@ -8,7 +8,7 @@ const roleCode = z
   .trim()
   .regex(/^[A-Z][A-Z0-9_]{1,63}$/, 'Code must be UPPER_SNAKE_CASE (2–64 chars)');
 const roleName = z.string().trim().min(1, 'Required').max(100);
-/* ADMIN = Admin Panel role (default); LMS = LMS role, which carries LMS menus only. */
+/* ADMIN = Admin Panel role (default); LMS = LMS role, which grants nothing since the shared LMS sign-in was removed (kept for existing roles). */
 const rolePlatform = z.enum(ROLE_PLATFORMS);
 
 export const listRolesSchema = { query: listQuerySchema(['createdAt', 'name', 'code'] as const) };

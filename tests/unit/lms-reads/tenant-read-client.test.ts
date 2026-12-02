@@ -86,9 +86,15 @@ describe('tenant read client — helpers', () => {
       },
       null,
     );
-    expect(e).toMatchObject({ code: 'LMS_KEY_REJECTED', lmsStatus: 403, lmsCode: 'FORBIDDEN', lmsRequestId: 'rq-1' });
+    expect(e).toMatchObject({ code: 'LMS_SCOPE_MISSING', lmsStatus: 403, lmsCode: 'FORBIDDEN', lmsRequestId: 'rq-1' });
     expect(e.details).toEqual([{ field: 'scope', code: 'missing_scope' }]);
     expect(e.message).not.toContain('secret text');
+  });
+
+  it('a 403 without the missing-scope detail stays LMS_KEY_REJECTED', () => {
+    expect(errorFromStatus(403, { error: { code: 'FORBIDDEN', details: [{ field: 'entity', code: 'other' }] } }).code).toBe(
+      'LMS_KEY_REJECTED',
+    );
   });
 
   it('reads Retry-After on 429 and 503', () => {

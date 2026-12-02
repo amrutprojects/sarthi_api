@@ -3,6 +3,15 @@ import { documentEndpoint, envelope, pagedEnvelope, registry } from '../../share
 import { LIVE_DATA_SETTING_PERMISSIONS as S, LMS_READ_ANY, LMS_READ_PERMISSIONS as P } from './lms-reads.constants';
 import {
   liveDataBody,
+  lmsAssessmentResultsQuery,
+  lmsBatchParams,
+  lmsCertificatesQuery,
+  lmsDetailQuery,
+  lmsLearnerProgressQuery,
+  lmsLearnersQuery,
+  lmsProgressQuery,
+  lmsTotQuery,
+  lmsTrainerParams,
   lmsAttendanceQuery,
   lmsCourseParams,
   lmsCoursesQuery,
@@ -365,6 +374,279 @@ for (const d of data)
     description: `Source: ${d.lms}. ${SOURCE}`,
     permission: [...d.permission],
     request: { query: d.query },
+    response: d.response,
+    errors: [404, 503],
+  });
+
+/* ------------------------------------------------------------------ MT-66 reads (lms-api tenant-api.md §2b, 2 Dec 2026) */
+
+const n = z.number().nullable().describe('null = the LMS did not report it (never shown as 0)');
+const s = z.string().nullable();
+const date = z.string().nullable().describe('YYYY-MM-DD');
+
+export const LmsBatchDetailDto = registry.register(
+  'LmsBatchDetail',
+  z.object({
+    id: s,
+    code: s,
+    entityCode: s,
+    courseCode: s,
+    courseTitle: text,
+    centreCode: s,
+    centreName: s,
+    trackCode: s,
+    startDate: date,
+    endDate: date,
+    module3StartDate: date,
+    deliveryMode: s.describe('OFFLINE, ONLINE or HYBRID as the LMS sends it'),
+    status: s,
+    acceptsEnrolment: z.boolean().nullable(),
+    capacity: n,
+    learnersEnrolled: n,
+    learnersActive: n,
+    learnersCompleted: n,
+    learnersWithdrawn: n,
+    trainers: z.array(z.object({ trainerCode: s, displayName: s, role: s, assignedAt: ts })).describe('Live assignments, PRIMARY first'),
+    updatedAt: ts,
+  }),
+);
+
+export const LmsTrainerDetailDto = registry.register(
+  'LmsTrainerDetail',
+  z.object({
+    id: s,
+    code: s,
+    displayName: s,
+    status: s,
+    entityCode: s,
+    centreCodes: z.array(z.string()),
+    batchCodes: z.array(z.string()),
+    centres: z.array(z.object({ code: s, name: s, districtCode: s })),
+    batches: z.array(z.object({ batchCode: s, role: s, status: s, startDate: date, endDate: date, assignedAt: ts })),
+    sessions: z
+      .object({ taken: n, upcoming: n, notHeld: n, cancelled: n, lastTakenAt: ts })
+      .nullable()
+      .describe('Class sessions of the tenant: taken = HELD / SUBMITTED / LOCKED; null when the LMS sends none'),
+    updatedAt: ts,
+  }),
+);
+
+export const LmsTotBatchDto = registry.register(
+  'LmsTotBatch',
+  z.object({
+    id: s,
+    entityCode: s,
+    title: s,
+    deliveryMode: s,
+    firstDay: date,
+    lastDay: date,
+    daysTotal: n,
+    status: s,
+    nominated: n,
+    completed: n,
+    notCleared: n,
+    records: z.array(z.object({ trainerCode: s, displayName: s, status: s, daysDone: n, score: n, resultSetAt: ts })),
+    updatedAt: ts,
+  }),
+);
+
+export const LmsProgressRowDto = registry.register(
+  'LmsProgressRow',
+  z.object({
+    entityCode: s,
+    batchCode: s,
+    centreCode: s,
+    trackCode: s,
+    moduleNo: n,
+    learners: n,
+    notStarted: n,
+    inProgress: n,
+    completed: n,
+    completionPct: n.describe('completed ÷ learners, one decimal'),
+    avgProgressPct: n,
+    avgAttendancePct: n,
+    updatedAt: ts,
+  }),
+);
+
+/* The LMS learner reference plus the Panel's own register entry (never asked of the LMS). */
+const learnerRef = {
+  entityCode: s,
+  externalStudentId: s.describe('= Amrut students.id; null for a learner Amrut did not send'),
+  learnerCode: s,
+  registerMatch: z
+    .enum(['MATCHED', 'NOT_IN_REGISTER', 'HIDDEN'])
+    .describe('HIDDEN: the user may not open the student register (candidates.view or imports.view), so no name is added'),
+  studentName: s.describe("From Amrut's student register"),
+  studentCode: s.describe("From Amrut's student register"),
+};
+
+export const LmsLearnerProgressRowDto = registry.register(
+  'LmsLearnerProgressRow',
+  z.object({
+    ...learnerRef,
+    batchCode: s,
+    enrolmentStatus: s,
+    moduleNo: n,
+    trackCode: s,
+    status: s,
+    progressPct: n,
+    attendancePct: n,
+    startedAt: ts,
+    completedAt: ts,
+    updatedAt: ts,
+  }),
+);
+
+export const LmsLearnerDto = registry.register(
+  'LmsLearner',
+  z.object({
+    ...learnerRef,
+    learnerStatus: s,
+    accountStatus: s,
+    activatedAt: ts,
+    enrolmentStatus: s,
+    enrolledAt: ts,
+    enrolmentActivatedAt: ts,
+    enrolmentEndedAt: ts,
+    batchCode: s,
+    centreCode: s,
+    trackCode: s,
+    courseCode: s,
+    atRisk: z.array(z.object({ reasonCode: s, raisedAt: ts })).describe('Indicators in force (staff-side only)'),
+    updatedAt: ts,
+  }),
+);
+
+export const LmsAssessmentResultDto = registry.register(
+  'LmsAssessmentResult',
+  z.object({
+    ...learnerRef,
+    batchCode: s,
+    enrolmentStatus: s,
+    moduleNo: n,
+    assessmentsAttempted: n,
+    attemptsSubmitted: n,
+    resultsReleased: n,
+    lastSubmittedAt: ts,
+    competencyBandSummary: z
+      .object({ componentsBanded: n, bands: z.record(z.string(), n).describe('band1 … band5') })
+      .nullable()
+      .describe('null without a counted record; no score and no pass / fail label'),
+    updatedAt: ts,
+  }),
+);
+
+export const LmsCertificateDto = registry.register(
+  'LmsCertificate',
+  z.object({
+    ...learnerRef,
+    batchCode: s,
+    centreCode: s,
+    districtCode: s,
+    trackCode: s,
+    enrolmentStatus: s,
+    state: s.describe('ISSUED, PENDING, ELIGIBLE, NOT_ELIGIBLE or REVOKED'),
+    completionStatus: s,
+    eligibleAt: ts,
+    approvedAt: ts,
+    certificateStatus: s,
+    certificateNo: s,
+    issueDate: date,
+    issuedAt: ts,
+    updatedAt: ts,
+  }),
+);
+
+const SCOPE_MISSING = '503 `LMS_SCOPE_MISSING` (with `details[{field: "scope"}]`) when the Amrut tenant key lacks the read’s scope.';
+const LEARNER_ROWS =
+  'Learner rows carry only the LMS’s `external_student_id` and learner code; the Panel adds the name and register code from its own ' +
+  'student register for a user holding `candidates.view` or `imports.view` (else `registerMatch: HIDDEN`).';
+
+const mt66 = [
+  {
+    path: '/lms-reads/batches/:batchCode',
+    summary: 'One LMS batch with its trainers',
+    lms: '`GET /tenant/v1/batches/{batch_code}` (scope stats.read)',
+    permission: P.batchDetail,
+    request: { params: lmsBatchParams, query: lmsDetailQuery },
+    response: liveEnvelope(LmsBatchDetailDto),
+    extra: '404 `LMS_NOT_FOUND` for an unknown code or another tenant’s.',
+  },
+  {
+    path: '/lms-reads/trainers/:trainerCode',
+    summary: 'One LMS trainer with centres, batches and session counts',
+    lms: '`GET /tenant/v1/trainers/{trainer_code}` (scope stats.read)',
+    permission: P.trainerDetail,
+    request: { params: lmsTrainerParams, query: lmsDetailQuery },
+    response: liveEnvelope(LmsTrainerDetailDto),
+    extra: '404 `LMS_NOT_FOUND` for an unknown code or another tenant’s.',
+  },
+  {
+    path: '/lms-reads/tot',
+    summary: 'LMS ToT batches with trainer records',
+    lms: '`GET /tenant/v1/tot` (scope delivery.read)',
+    permission: P.tot,
+    request: { query: lmsTotQuery },
+    response: livePagedEnvelope(LmsTotBatchDto),
+    extra: '',
+  },
+  {
+    path: '/lms-reads/progress',
+    summary: 'LMS progress per batch and module',
+    lms: '`GET /tenant/v1/progress` (scope learners.read)',
+    permission: P.progress,
+    request: { query: lmsProgressQuery },
+    response: livePagedEnvelope(LmsProgressRowDto),
+    extra: '',
+  },
+  {
+    path: '/lms-reads/learner-progress',
+    summary: 'LMS module progress of one learner’s current enrolment',
+    lms: '`GET /tenant/v1/progress?external_student_id=` (scope learners.read)',
+    permission: P.progress,
+    request: { query: lmsLearnerProgressQuery },
+    response: livePagedEnvelope(LmsLearnerProgressRowDto),
+    extra: LEARNER_ROWS,
+  },
+  {
+    path: '/lms-reads/learners',
+    summary: 'LMS learners with enrolment, account status and at-risk reasons',
+    lms: '`GET /tenant/v1/learners` (scope learners.read)',
+    permission: P.learners,
+    request: { query: lmsLearnersQuery },
+    response: livePagedEnvelope(LmsLearnerDto),
+    extra: LEARNER_ROWS,
+  },
+  {
+    path: '/lms-reads/assessment-results',
+    summary: 'LMS assessment results per learner and module (attempts, competency bands)',
+    lms: '`GET /tenant/v1/assessments/results` (scope learners.read)',
+    permission: P.assessments,
+    request: { query: lmsAssessmentResultsQuery },
+    response: livePagedEnvelope(LmsAssessmentResultDto),
+    extra: LEARNER_ROWS,
+  },
+  {
+    path: '/lms-reads/certificates',
+    summary: 'LMS course certificates: issued, pending, eligible per learner',
+    lms: '`GET /tenant/v1/certificates` (scope learners.read)',
+    permission: P.certificates,
+    request: { query: lmsCertificatesQuery },
+    response: livePagedEnvelope(LmsCertificateDto),
+    extra: LEARNER_ROWS,
+  },
+] as const;
+
+for (const d of mt66)
+  documentEndpoint({
+    method: 'get',
+    path: d.path,
+    tag,
+    summary: d.summary,
+    description: [`Source: ${d.lms}.`, d.extra, SCOPE_MISSING, SOURCE].filter(Boolean).join(' '),
+    permission: [...d.permission],
+    request: d.request,
     response: d.response,
     errors: [404, 503],
   });

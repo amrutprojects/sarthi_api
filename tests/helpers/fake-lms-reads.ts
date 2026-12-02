@@ -25,6 +25,10 @@ export interface FakeLmsReads {
   trackItems?: unknown[];
   /* Dynamic LMS: the curriculum switch of the LMS; off = 404, as lms-api answers. */
   curriculumOn: boolean;
+  /* MT-66: key scopes the fake key lacks; a read needing one answers 403 FORBIDDEN missing_scope (tenant-api.md §1). */
+  missingScopes: Set<string>;
+  /* MT-66: learner-level rows override (wire rows) for /learners, /progress?external_student_id, /assessments/results, /certificates. */
+  learnerItems?: unknown[];
   close(): Promise<void>;
 }
 
@@ -137,6 +141,130 @@ export const FAKE_DATA = {
   },
 };
 
+/* MT-66 reads (lms-api tenant-api.md §2b "Changed 2 Dec 2026"), synthetic, in the wire shapes. */
+export const FAKE_STUDENT_ID = '7c1f0a2e-5b6d-4e8f-9a0b-1c2d3e4f5a6b';
+const learner = { entity_code: 'SBX-08', external_student_id: FAKE_STUDENT_ID, learner_code: 'LRN-0001' };
+export const FAKE_MT66 = {
+  batchDetail: {
+    ...FAKE_DATA.batch,
+    course_title: { en: 'Synthetic Course', mr: 'कृत्रिम अभ्यासक्रम' },
+    module_3_start_date: null,
+    accepts_enrolment: true,
+    trainers: [{ trainer_code: 'TR-1', display_name: 'Synthetic Trainer', role: 'PRIMARY', assigned_at: '2026-11-01T00:00:00.000Z' }],
+  },
+  trainerDetail: {
+    ...FAKE_DATA.trainer,
+    centres: [{ centre_code: 'NAG-01', name: 'Synthetic Centre', district_code: 'NAG' }],
+    batches: [
+      {
+        batch_code: 'NAG-01-B3',
+        role: 'PRIMARY',
+        status: 'ACTIVE',
+        start_date: '2026-11-01',
+        end_date: null,
+        assigned_at: '2026-11-01T00:00:00.000Z',
+      },
+    ],
+    sessions: { taken: 4, upcoming: 2, not_held: 0, cancelled: 1, last_taken_at: '2026-11-21T06:00:00.000Z' },
+  },
+  tot: {
+    entity_code: 'SBX-08',
+    tot_batch_id: '88888888-8888-4888-8888-888888888888',
+    title: 'Synthetic ToT',
+    delivery_mode: 'OFFLINE',
+    first_day: '2026-11-10',
+    last_day: '2026-11-14',
+    days_total: 5,
+    status: 'COMPLETED',
+    nominated: 2,
+    completed: 1,
+    not_cleared: 1,
+    records: [
+      {
+        trainer_code: 'TR-1',
+        display_name: 'Synthetic Trainer',
+        status: 'COMPLETED',
+        days_done: 5,
+        score: 72,
+        result_set_at: '2026-11-15T00:00:00.000Z',
+      },
+    ],
+    updated_at: '2026-11-15T00:00:00.000Z',
+  },
+  progress: {
+    entity_code: 'SBX-08',
+    batch_code: 'NAG-01-B3',
+    centre_code: 'NAG-01',
+    track_code: null,
+    module_no: 1,
+    learners: 25,
+    not_started: 5,
+    in_progress: 15,
+    completed: 5,
+    completion_pct: 20,
+    avg_progress_pct: 41.5,
+    avg_attendance_pct: null,
+    updated_at: '2026-11-21T00:00:00.000Z',
+  },
+  learnerProgress: {
+    ...learner,
+    batch_code: 'NAG-01-B3',
+    enrolment_status: 'IN_PROGRESS',
+    module_no: 1,
+    status: 'IN_PROGRESS',
+    progress_pct: 40,
+    attendance_pct: null,
+    started_at: '2026-11-02T00:00:00.000Z',
+    completed_at: null,
+    updated_at: '2026-11-21T00:00:00.000Z',
+  },
+  learner: {
+    ...learner,
+    learner_status: 'ACTIVE',
+    account_status: 'ACTIVE',
+    activated_at: '2026-11-02T00:00:00.000Z',
+    enrolment_status: 'IN_PROGRESS',
+    enrolled_at: '2026-11-01T00:00:00.000Z',
+    enrolment_activated_at: '2026-11-02T00:00:00.000Z',
+    enrolment_ended_at: null,
+    batch_code: 'NAG-01-B3',
+    centre_code: 'NAG-01',
+    track_code: null,
+    course_code: 'AK-2026',
+    at_risk: [{ reason_code: 'LOW_ATTENDANCE', raised_at: '2026-11-20T00:00:00.000Z' }],
+    updated_at: '2026-11-21T00:00:00.000Z',
+  },
+  assessment: {
+    ...learner,
+    batch_code: 'NAG-01-B3',
+    enrolment_status: 'IN_PROGRESS',
+    module_no: 1,
+    assessments_attempted: 2,
+    attempts_submitted: 2,
+    results_released: 1,
+    last_submitted_at: '2026-11-20T00:00:00.000Z',
+    competency_band_summary: { components_banded: 3, bands: { band_1: 0, band_2: 1, band_3: 2, band_4: 0, band_5: 0 } },
+    updated_at: '2026-11-21T00:00:00.000Z',
+  },
+  certificate: {
+    ...learner,
+    batch_code: 'NAG-01-B3',
+    centre_code: 'NAG-01',
+    district_code: 'NAG',
+    track_code: null,
+    enrolment_status: 'COMPLETED',
+    state: 'ISSUED',
+    completion_status: 'APPROVED',
+    eligible_at: '2026-11-25T00:00:00.000Z',
+    approved_at: '2026-11-26T00:00:00.000Z',
+    certificate_status: 'ISSUED',
+    certificate_no: 'CERT-0001',
+    issue_date: '2026-11-27',
+    issued_at: '2026-11-27T00:00:00.000Z',
+    updated_at: '2026-11-27T00:00:00.000Z',
+  },
+};
+
 /* A synthetic curriculum in the wire shape of lms-api (titles per language, and one plain). */
 export const FAKE_CURRICULUM = {
   entity_code: 'SBX-08',
@@ -163,7 +291,15 @@ export const FAKE_CURRICULUM = {
 
 export async function startFakeLmsReads(): Promise<FakeLmsReads> {
   const app = express();
-  const state: FakeLmsReads = { url: '', calls: [], mode: 'ok', attendanceItems: {}, curriculumOn: true, close: async () => undefined };
+  const state: FakeLmsReads = {
+    url: '',
+    calls: [],
+    mode: 'ok',
+    attendanceItems: {},
+    curriculumOn: true,
+    missingScopes: new Set(),
+    close: async () => undefined,
+  };
 
   app.use('/tenant/v1', (req: Request, res: Response, next) => {
     state.calls.push({ path: req.path, query: { ...req.query }, apiKey: req.header('x-api-key') });
@@ -185,6 +321,39 @@ export async function startFakeLmsReads(): Promise<FakeLmsReads> {
   });
 
   const r = express.Router();
+  /* MT-66 scopes (tenant-api.md §2b): the fake answers 403 missing_scope for a scope listed in `missingScopes`. */
+  const scoped = (scope: string) => (_req: Request, res: Response, next: () => void) => {
+    if (!state.missingScopes.has(scope)) return next();
+    res.status(403).json({
+      error: {
+        code: 'FORBIDDEN',
+        message: 'Missing scope',
+        details: [{ field: 'scope', code: 'missing_scope' }],
+        request_id: 'fake-rq-403',
+      },
+    });
+  };
+  r.get('/batches/:code', scoped('stats.read'), (req, res) => {
+    if (req.params.code !== FAKE_DATA.batch.batch_code) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found', request_id: 'fake-rq-404' } });
+      return;
+    }
+    res.json(FAKE_MT66.batchDetail);
+  });
+  r.get('/trainers/:code', scoped('stats.read'), (req, res) => {
+    if (req.params.code.toUpperCase() !== FAKE_DATA.trainer.trainer_code) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found', request_id: 'fake-rq-404' } });
+      return;
+    }
+    res.json(FAKE_MT66.trainerDetail);
+  });
+  r.get('/tot', scoped('delivery.read'), (req, res) => res.json(page([FAKE_MT66.tot], req)));
+  r.get('/progress', scoped('learners.read'), (req, res) =>
+    res.json(page(req.query.external_student_id ? (state.learnerItems ?? [FAKE_MT66.learnerProgress]) : [FAKE_MT66.progress], req)),
+  );
+  r.get('/learners', scoped('learners.read'), (req, res) => res.json(page(state.learnerItems ?? [FAKE_MT66.learner], req)));
+  r.get('/assessments/results', scoped('learners.read'), (req, res) => res.json(page(state.learnerItems ?? [FAKE_MT66.assessment], req)));
+  r.get('/certificates', scoped('learners.read'), (req, res) => res.json(page(state.learnerItems ?? [FAKE_MT66.certificate], req)));
   r.get('/summary', (req, res) => {
     if (req.query.entity_code && req.query.entity_code !== 'SBX-08') {
       res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Unknown entity', request_id: 'fake-rq-404' } });
