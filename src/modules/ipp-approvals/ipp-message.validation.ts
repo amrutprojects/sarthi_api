@@ -23,7 +23,7 @@ const optional = (max: number) =>
     .nullish()
     .transform((v) => v?.trim() || null);
 const oneOf = <T extends readonly [string, ...string[]]>(values: T) =>
-  z.enum(values, { errorMap: () => ({ message: `One of ${values.join(', ')}` }) });
+  z.enum(values, { error: `One of ${values.join(', ')}` });
 
 /* A moment, as ISO text. */
 const moment = z
@@ -113,7 +113,7 @@ const applicationSchema = z.object({
     .array(
       z.object({
         key: text(150),
-        step: z.union([z.literal(1), z.literal(2)], { errorMap: () => ({ message: '1 or 2' }) }),
+        step: z.union([z.literal(1), z.literal(2)], { error: '1 or 2' }),
         label_en: text(500),
         label_mr: text(500),
         type: text(60),
