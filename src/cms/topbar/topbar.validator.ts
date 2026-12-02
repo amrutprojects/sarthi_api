@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, statusBody, uuid } from '../../shared/validation/common.validation';
 import { requiredLink } from '../cms.link.validation';
 import { displayOrder, expectedUpdatedAt, optionalPair, requiredPair } from '../cms.text.validation';
@@ -16,7 +17,7 @@ const fields = {
   label: requiredPair('Label', 40),
   link: requiredLink,
   displayOrder,
-  isActive: z.boolean({ invalid_type_error: 'Status must be true or false' }),
+  isActive: z.boolean(typeErrors({ invalid: 'Status must be true or false' })),
 };
 
 export const createTopBarLinkSchema = {
@@ -53,7 +54,7 @@ export const reorderSchema = {
   body: z
     .object({
       ids: z
-        .array(uuid, { required_error: 'ids is required' })
+        .array(uuid, typeErrors({ required: 'ids is required' }))
         .min(1, 'ids must list the links')
         .max(500, 'Too many links')
         .refine((ids) => new Set(ids).size === ids.length, 'Each link may appear only once'),
@@ -79,11 +80,10 @@ export const updateSettingsSchema = {
   body: z
     .object({
       governmentName,
-      showLanguageToggle: z.boolean({
-        required_error: 'showLanguageToggle is required',
-        invalid_type_error: 'showLanguageToggle must be true or false',
-      }),
-      marathiNumerals: z.boolean({ invalid_type_error: 'marathiNumerals must be true or false' }).optional(),
+      showLanguageToggle: z.boolean(
+        typeErrors({ required: 'showLanguageToggle is required', invalid: 'showLanguageToggle must be true or false' }),
+      ),
+      marathiNumerals: z.boolean(typeErrors({ invalid: 'marathiNumerals must be true or false' })).optional(),
       expectedUpdatedAt: expectedUpdatedAt.optional(),
     })
     .strict(),

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../../shared/validation/error-map';
 import { listQuerySchema } from '../../../shared/utils/pagination';
 import { barcodeMap } from '../registration/registration-admin.validation';
 import { personName, registrationBody, text } from '../registration/registration.validation';
@@ -26,7 +27,7 @@ import {
 const pick = <K extends string>(keys: readonly K[]) => Object.fromEntries(keys.map((k) => [k, true])) as { [P in K]: true };
 
 const email = z
-  .string({ required_error: 'Email is required', invalid_type_error: 'Email must be text' })
+  .string(typeErrors({ required: 'Email is required', invalid: 'Email must be text' }))
   .trim()
   .toLowerCase()
   .min(1, 'Email is required')
@@ -35,13 +36,13 @@ const email = z
 
 /* Portal password: 8–72 characters (bcrypt's limit) with at least one letter and one digit. */
 const password = z
-  .string({ required_error: 'Password is required', invalid_type_error: 'Password must be text' })
+  .string(typeErrors({ required: 'Password is required', invalid: 'Password must be text' }))
   .min(8, 'Password must be at least 8 characters')
   .max(72, 'Password must be at most 72 characters')
   .regex(/[A-Za-z]/, 'Password must contain a letter')
   .regex(/[0-9]/, 'Password must contain a digit');
 
-const confirmPassword = z.string({ required_error: 'Please re-enter the password' }).min(1, 'Please re-enter the password');
+const confirmPassword = z.string(typeErrors({ required: 'Please re-enter the password' })).min(1, 'Please re-enter the password');
 const passwordsMatch = (v: { password: string; confirm_password: string }, ctx: z.RefinementCtx) => {
   if (v.password !== v.confirm_password)
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['confirm_password'], message: 'Passwords do not match' });
@@ -51,7 +52,7 @@ export const signupBody = z
   .object({
     first_name: personName('First name', 100),
     middle_name: z
-      .string({ invalid_type_error: 'Middle name must be text' })
+      .string(typeErrors({ invalid: 'Middle name must be text' }))
       .trim()
       .max(100, 'Middle name must be at most 100 characters')
       .refine((v) => !v || /^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u.test(v), "Middle name may contain only letters, spaces and . ' -")
@@ -68,7 +69,7 @@ export type SignupBody = z.infer<typeof signupBody>;
 
 /* The token of an emailed password reset link; whether it is valid is the database's answer, not its form's. */
 const resetToken = z
-  .string({ required_error: 'The password reset link is incomplete', invalid_type_error: 'The password reset link is incomplete' })
+  .string(typeErrors({ required: 'The password reset link is incomplete', invalid: 'The password reset link is incomplete' }))
   .trim()
   .min(1, 'The password reset link is incomplete')
   .max(200, 'This password reset link is not valid');
@@ -85,31 +86,39 @@ export const otpBody = z
   .object({
     email,
     otp: z
-      .string({ required_error: 'OTP is required' })
+      .string(typeErrors({ required: 'OTP is required' }))
       .trim()
       .regex(/^\d{6}$/, 'Enter the 6-digit OTP'),
-    password: z.string({ required_error: 'Password is required' }).min(1, 'Password is required').max(200),
+    password: z
+      .string(typeErrors({ required: 'Password is required' }))
+      .min(1, 'Password is required')
+      .max(200),
   })
   .strict();
 export const emailBody = z.object({ email }).strict();
 export const loginBody = z
-  .object({ email, password: z.string({ required_error: 'Password is required' }).min(1, 'Password is required').max(200) })
+  .object({
+    email,
+    password: z
+      .string(typeErrors({ required: 'Password is required' }))
+      .min(1, 'Password is required')
+      .max(200),
+  })
   .strict();
 
 /* The portal's own fields. Values arrive as strings (the draft is JSON); an optional one may be '' (= not given). */
-const req = (label: string) => ({ required_error: `${label} is required`, invalid_type_error: `${label} must be text` });
+const req = (label: string) => typeErrors({ required: `${label} is required`, invalid: `${label} must be text` });
 const oneOf = (label: string, values: readonly string[]) =>
   z
     .string(req(label))
     .trim()
-    .refine(
-      (v) => values.includes(v),
-      (v) => ({ message: v ? `Select a valid ${label.toLowerCase()}` : `${label} is required` }),
-    );
+    .refine((v) => values.includes(v), {
+      error: (issue) => (issue.input ? `Select a valid ${label.toLowerCase()}` : `${label} is required`),
+    });
 const id = (label: string) => z.string(req(label)).trim().min(1, `${label} is required`).pipe(uuid);
 const optionalString = (label: string, max: number) =>
   z
-    .string({ invalid_type_error: `${label} must be text` })
+    .string(typeErrors({ invalid: `${label} must be text` }))
     .trim()
     .max(max, `${label} must be at most ${max} characters`)
     .optional();
@@ -191,7 +200,10 @@ const mainExtra = z.object({
     'Grading type',
     EDP_GRADING_TYPES.map((g) => g.code),
   ),
-  cgpa_scale: z.string({ invalid_type_error: 'CGPA scale must be text' }).trim().optional(),
+  cgpa_scale: z
+    .string(typeErrors({ invalid: 'CGPA scale must be text' }))
+    .trim()
+    .optional(),
   score: z
     .string(req('Percentage / CGPA'))
     .trim()
@@ -220,7 +232,7 @@ const mainObject = (tracks: TrackList) =>
     .pick(pick(EDP_MAIN_FIELDS))
     .extend({
       technology: z
-        .string({ required_error: 'Technology is required' })
+        .string(typeErrors({ required: 'Technology is required' }))
         .trim()
         .refine((v) => tracks.isOffered(v), 'Select a technology from the list'),
     })
@@ -248,7 +260,7 @@ export const stepParams = z.object({ step: z.enum(['1', '2', '3']).transform(Num
 export const saveStepBody = z
   .object({
     complete: z.boolean().default(false),
-    data: z.record(z.string().max(600, 'Value is too long')).refine((d) => Object.keys(d).length <= 40, 'Too many values'),
+    data: z.record(z.string(), z.string().max(600, 'Value is too long')).refine((d) => Object.keys(d).length <= 40, 'Too many values'),
   })
   .strict();
 export type SaveStepBody = z.infer<typeof saveStepBody>;
@@ -261,7 +273,7 @@ export const fileDownloadQuery = z.object({ download: z.enum(['0', '1']).optiona
 /* Final submission (once; it cannot be changed afterwards): the declaration, plus barcodes per document type code. */
 export const submitBody = z
   .object({
-    declaration_accepted: z.literal(true, { errorMap: () => ({ message: 'The declaration must be accepted' }) }),
+    declaration_accepted: z.literal(true, { error: 'The declaration must be accepted' }),
     barcodes: barcodeMap.optional(),
   })
   .strict();
@@ -282,13 +294,13 @@ export const applicantParams = z.object({ id: uuid });
 export const newUserBody = z
   .object({
     name: z
-      .string({ required_error: 'Name is required', invalid_type_error: 'Name must be text' })
+      .string(typeErrors({ required: 'Name is required', invalid: 'Name must be text' }))
       .trim()
       .min(2, 'Name must be at least 2 characters')
       .max(150, 'Name must be at most 150 characters'),
     email,
     password,
-    role: z.enum(EDP_ADMIN_ROLES, { errorMap: () => ({ message: 'Choose Admin or Viewer' }) }),
+    role: z.enum(EDP_ADMIN_ROLES, { error: 'Choose Admin or Viewer' }),
   })
   .strict();
 export type NewUserBody = z.infer<typeof newUserBody>;
@@ -297,7 +309,7 @@ const blankToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? 
 export const supportBody = z
   .object({
     message: z
-      .string({ required_error: 'Message is required', invalid_type_error: 'Message must be text' })
+      .string(typeErrors({ required: 'Message is required', invalid: 'Message must be text' }))
       .trim()
       .min(10, 'Message must be at least 10 characters')
       .max(500, 'Message must be at most 500 characters'),
@@ -320,7 +332,7 @@ export const supportBody = z
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['mobile'], message: 'Mobile is required because the message uses {mobile}' });
   });
 export type SupportBody = z.infer<typeof supportBody>;
-export const userStatusBody = z.object({ is_active: z.boolean({ required_error: 'is_active is required' }) }).strict();
+export const userStatusBody = z.object({ is_active: z.boolean(typeErrors({ required: 'is_active is required' })) }).strict();
 /*
  * Control characters other than tab and line breaks (as src/cms/hero/hero.validator.ts): PostgreSQL refuses NUL
  * outright, which would otherwise be a 500 instead of a 422 naming the field. A function: no-control-regex forbids a regex.
@@ -332,9 +344,9 @@ const hasControlChars = (v: string) =>
   });
 export const followUpBody = z
   .object({
-    status: z.enum(FOLLOW_UP_CODES, { errorMap: () => ({ message: 'Choose a follow-up status' }) }),
+    status: z.enum(FOLLOW_UP_CODES, { error: 'Choose a follow-up status' }),
     note: z
-      .string({ invalid_type_error: 'Note must be text' })
+      .string(typeErrors({ invalid: 'Note must be text' }))
       .trim()
       .max(EDP_FOLLOW_UP_NOTE_MAX, `Note must be at most ${EDP_FOLLOW_UP_NOTE_MAX} characters`)
       .refine((v) => !hasControlChars(v), 'Note contains characters that cannot be saved')
@@ -346,7 +358,7 @@ export type FollowUpBody = z.infer<typeof followUpBody>;
 /* Text an admin writes for the portal: trimmed, free of characters PostgreSQL cannot store. */
 const content = (label: string, max: number, min = 0) =>
   z
-    .string({ required_error: `${label} is required`, invalid_type_error: `${label} must be text` })
+    .string(typeErrors({ required: `${label} is required`, invalid: `${label} must be text` }))
     .trim()
     .min(min, min <= 1 ? `${label} is required` : `${label} must be at least ${min} characters`)
     .max(max, `${label} must be at most ${max} characters`)
@@ -358,7 +370,10 @@ const content = (label: string, max: number, min = 0) =>
  */
 export const welcomeBody = z
   .object({
-    enabled: z.boolean({ invalid_type_error: 'enabled must be true or false' }).optional().default(true),
+    enabled: z
+      .boolean(typeErrors({ invalid: 'enabled must be true or false' }))
+      .optional()
+      .default(true),
     title: content('Title', 120, 3),
     message: content('Message', 1000, 10),
     button_label: content('Button label', 60).optional().default(''),
@@ -375,7 +390,10 @@ const helpField = z
   .strict();
 export const helpBody = z
   .object({
-    enabled: z.boolean({ invalid_type_error: 'enabled must be true or false' }).optional().default(true),
+    enabled: z
+      .boolean(typeErrors({ invalid: 'enabled must be true or false' }))
+      .optional()
+      .default(true),
     title: content('Title', 120, 2).optional().default('Need help?'),
     intro: content('Intro', 300).optional().default(''),
     fields: z.array(helpField).max(EDP_HELP_FIELDS, `At most ${EDP_HELP_FIELDS} fields can be shown`).optional().default([]),

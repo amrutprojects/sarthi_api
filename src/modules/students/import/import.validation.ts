@@ -8,11 +8,11 @@ const reason = z.string().trim().min(3, 'Give a reason (at least 3 characters)')
 export const batchParams = z.object({ id: uuid });
 export const rowParams = z.object({ id: uuid, rowId: uuid });
 
-export const listBatchesSchema = { query: z.object({ ...page, search, status: z.nativeEnum(BATCH_STATUS).optional() }) };
+export const listBatchesSchema = { query: z.object({ ...page, search, status: z.enum(BATCH_STATUS).optional() }) };
 export const batchIdSchema = { params: batchParams };
 export const listRowsSchema = {
   params: batchParams,
-  query: z.object({ ...page, search, status: z.nativeEnum(ROW_STATUS).optional(), issue: z.string().max(40).optional() }),
+  query: z.object({ ...page, search, status: z.enum(ROW_STATUS).optional(), issue: z.string().max(40).optional() }),
 };
 export const reasonSchema = { params: rowParams, body: z.object({ reason }).strict() };
 export const restoreRowSchema = { params: rowParams, body: z.object({}).strict() };

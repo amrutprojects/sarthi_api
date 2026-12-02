@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../shared/validation/error-map';
 
 /*
  * Request rules for the bilingual text the CMS sections store (Board Members, The AMRUT Ecosystem).
@@ -21,7 +22,7 @@ export const clean = (multiline: boolean) => (v: string) =>
 
 export const text = (label: string, max: number, multiline = false) =>
   z
-    .string({ required_error: `${label} is required`, invalid_type_error: `${label} must be text` })
+    .string(typeErrors({ required: `${label} is required`, invalid: `${label} must be text` }))
     .transform(clean(multiline))
     .superRefine((v, ctx) => {
       if (v.length > max) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${label} must be at most ${max} characters` });
@@ -36,7 +37,7 @@ export const requiredPair = (label: string, max: number, multiline = false) =>
         mr: text(`${label} (Marathi)`, max, multiline).refine((v) => v !== '', `${label} (Marathi) is required`),
         en: text(`${label} (English)`, max, multiline).refine((v) => v !== '', `${label} (English) is required`),
       },
-      { required_error: `${label} is required`, invalid_type_error: `${label} must have Marathi and English text` },
+      typeErrors({ required: `${label} is required`, invalid: `${label} must have Marathi and English text` }),
     )
     .strict();
 
@@ -49,7 +50,7 @@ export const optionalPair = (label: string, max: number, multiline = false) =>
   z
     .object(
       { mr: text(`${label} (Marathi)`, max, multiline), en: text(`${label} (English)`, max, multiline) },
-      { invalid_type_error: `${label} must have Marathi and English text` },
+      typeErrors({ invalid: `${label} must have Marathi and English text` }),
     )
     .strict()
     .superRefine((p, ctx) => {
@@ -62,7 +63,7 @@ export const optionalPair = (label: string, max: number, multiline = false) =>
 export const expectedUpdatedAt = z.string().datetime({ offset: true, message: 'expectedUpdatedAt must be an ISO-8601 date and time' });
 
 export const displayOrder = z
-  .number({ invalid_type_error: 'Display order must be a number' })
+  .number(typeErrors({ invalid: 'Display order must be a number' }))
   .int('Display order must be a whole number')
   .min(1, 'Display order must be at least 1')
   .max(999, 'Display order must be at most 999');

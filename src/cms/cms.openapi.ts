@@ -22,7 +22,7 @@ const tag = 'CMS (public)';
 
 /* Shared option shape: just enough to render a dropdown option and post back an id. */
 const GeoOption = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   name: z.string(),
   code: z.string().nullable(),
 });
@@ -47,7 +47,7 @@ documentEndpoint({
   description: 'The second level of the State → District → Taluka cascade. 404 when the state does not exist.',
   permission: 'public',
   request: { params: parentIdParams('stateId') },
-  response: envelope(z.array(GeoOption.extend({ stateId: z.string().uuid() }))),
+  response: envelope(z.array(GeoOption.extend({ stateId: z.string().guid() }))),
   errors: [404],
 });
 
@@ -59,7 +59,7 @@ documentEndpoint({
   description: 'The third level of the cascade. 404 when the district does not exist.',
   permission: 'public',
   request: { params: parentIdParams('districtId') },
-  response: envelope(z.array(GeoOption.extend({ districtId: z.string().uuid() }))),
+  response: envelope(z.array(GeoOption.extend({ districtId: z.string().guid() }))),
   errors: [404],
 });
 
@@ -200,7 +200,7 @@ documentEndpoint({
         /* The fact table rows to leave out, in display order. */
         hiddenRows: z.array(z.enum(HIGHLIGHT_ROW_KEYS)),
         /* The custom row names, by row key; only renamed rows are present. */
-        rowLabels: z.record(z.enum(HIGHLIGHT_ROW_KEYS), Bilingual),
+        rowLabels: z.partialRecord(z.enum(HIGHLIGHT_ROW_KEYS), Bilingual),
       })
       .nullable(),
   ),
@@ -250,7 +250,7 @@ const BoardMembers = z.object({
   /* Visible members only, already in display order. */
   members: z.array(
     z.object({
-      id: z.string().uuid(),
+      id: z.string().guid(),
       /* null while the officeholder's name is still to be supplied; the website then prints no name. */
       name: Bilingual.nullable(),
       category: Bilingual,
@@ -284,7 +284,7 @@ const Ecosystem = z.object({
   /* Visible cards only, already in display order. */
   programmes: z.array(
     z.object({
-      id: z.string().uuid(),
+      id: z.string().guid(),
       name: Bilingual,
       description: Bilingual,
       /* An identifier from the website's icon set, e.g. "award". */
@@ -318,7 +318,7 @@ const Schemes = z.object({
   /* Active schemes only, already in display order. */
   schemes: z.array(
     z.object({
-      id: z.string().uuid(),
+      id: z.string().guid(),
       title: Bilingual,
       description: Bilingual,
       /* The tag above the title, e.g. "This programme"; null when the scheme has none. */
@@ -370,7 +370,7 @@ documentEndpoint({
 const AdvisoryProfileList = z.object({ mr: z.array(z.string()), en: z.array(z.string()) }).nullable();
 
 const AdvisoryMember = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   name: Bilingual,
   /* The position line ("Vice Chancellor, COEP Technological University, Pune"); null when the member has none. */
   designation: Bilingual.nullable(),
@@ -395,7 +395,7 @@ const AdvisoryCommittee = z.object({
    * visible members in member display order. A group with no visible member is left out; the members of a hidden
    * group appear nowhere.
    */
-  groups: z.array(z.object({ id: z.string().uuid(), name: Bilingual, members: z.array(AdvisoryMember) })),
+  groups: z.array(z.object({ id: z.string().guid(), name: Bilingual, members: z.array(AdvisoryMember) })),
 });
 
 documentEndpoint({
@@ -544,9 +544,9 @@ const About = z.object({
   /* false: the website leaves the section out (facts and cards are then empty). */
   showSection: z.boolean(),
   /* Visible information rows only, in display order. */
-  facts: z.array(z.object({ id: z.string().uuid(), label: Bilingual, value: Bilingual })),
+  facts: z.array(z.object({ id: z.string().guid(), label: Bilingual, value: Bilingual })),
   /* Visible cards only (Our Mission, Our Vision, Our Values, …), in display order. */
-  cards: z.array(z.object({ id: z.string().uuid(), heading: Bilingual, description: Bilingual })),
+  cards: z.array(z.object({ id: z.string().guid(), heading: Bilingual, description: Bilingual })),
 });
 
 documentEndpoint({
@@ -567,7 +567,7 @@ const Impact = z.object({
   /* false: the website leaves the section out (stats is then empty). */
   showSection: z.boolean(),
   /* Active cards only, already in display order. `value` is printed exactly as entered, e.g. "1,000+". */
-  stats: z.array(z.object({ id: z.string().uuid(), value: z.string(), label: Bilingual })),
+  stats: z.array(z.object({ id: z.string().guid(), value: z.string(), label: Bilingual })),
 });
 
 documentEndpoint({
@@ -784,7 +784,7 @@ const LiveDashboard = z.object({
   /* The KPI cards: active only, already in display order. */
   cards: z.array(
     z.object({
-      id: z.string().uuid(),
+      id: z.string().guid(),
       label: Bilingual,
       /* The figure as printed, e.g. "2,000" or "87%". */
       value: z.string(),
@@ -825,7 +825,7 @@ const LiveDashboard = z.object({
       /* The words under the donut's centre figure (offline + online). */
       centerLabel: Bilingual,
       /* Active figures only, already in display order, e.g. "Approved centres" / "10". */
-      stats: z.array(z.object({ id: z.string().uuid(), label: Bilingual, value: z.string() })),
+      stats: z.array(z.object({ id: z.string().guid(), label: Bilingual, value: z.string() })),
     })
     .nullable(),
 });

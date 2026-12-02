@@ -13,7 +13,7 @@ const updateSchema = {
   body: z
     .object({
       changes: z
-        .array(z.object({ roleId: z.string().uuid(), menuKey: z.string().min(1).max(64), visible: z.boolean() }).strict())
+        .array(z.object({ roleId: z.string().guid(), menuKey: z.string().min(1).max(64), visible: z.boolean() }).strict())
         .min(1)
         .max(2000),
     })

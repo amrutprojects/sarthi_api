@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, statusBody, uuid } from '../../shared/validation/common.validation';
 import { link } from '../cms.link.validation';
 import { displayOrder, expectedUpdatedAt, optionalPair, requiredPair } from '../cms.text.validation';
@@ -14,10 +15,10 @@ import { isEcosystemIcon } from './ecosystem.icons';
  */
 
 const icon = z
-  .string({ required_error: 'Icon is required', invalid_type_error: 'Icon must be text' })
+  .string(typeErrors({ required: 'Icon is required', invalid: 'Icon must be text' }))
   .refine(isEcosystemIcon, 'Choose one of the listed icons');
 
-const isActive = z.boolean({ invalid_type_error: 'Status must be true or false' });
+const isActive = z.boolean(typeErrors({ invalid: 'Status must be true or false' }));
 
 const fields = {
   name: requiredPair('Programme name', 80),
@@ -69,7 +70,7 @@ export const reorderSchema = {
   body: z
     .object({
       ids: z
-        .array(uuid, { required_error: 'ids is required' })
+        .array(uuid, typeErrors({ required: 'ids is required' }))
         .min(1, 'ids must list the programmes')
         .max(500, 'Too many programmes')
         .refine((ids) => new Set(ids).size === ids.length, 'Each programme may appear only once'),
@@ -83,7 +84,7 @@ export const updateSectionSchema = {
       heading: requiredPair('Heading', 120),
       subtitle: optionalPair('Subtitle', 300),
       linkLabel: requiredPair('Default link label', 60),
-      showSection: z.boolean({ required_error: 'showSection is required', invalid_type_error: 'showSection must be true or false' }),
+      showSection: z.boolean(typeErrors({ required: 'showSection is required', invalid: 'showSection must be true or false' })),
       expectedUpdatedAt: expectedUpdatedAt.optional(),
     })
     .strict(),

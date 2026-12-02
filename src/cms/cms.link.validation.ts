@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../shared/validation/error-map';
 
 /*
  * Where a CMS card may send a visitor (The AMRUT Ecosystem, AMRUT Schemes): a page of this site
@@ -47,7 +48,7 @@ export const link = z
  * same "www." normalisation as `link`, but never null and never blank.
  */
 export const requiredLink = z
-  .string({ required_error: 'Destination is required', invalid_type_error: 'Destination must be text' })
+  .string(typeErrors({ required: 'Destination is required', invalid: 'Destination must be text' }))
   .transform((v) => normalizeDestination(v.trim()))
   .superRefine((v, ctx) => {
     const problem = v === '' ? 'Destination is required' : destinationProblem(v);

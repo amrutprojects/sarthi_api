@@ -36,7 +36,7 @@ export const lmsMatchBody = z.object({
 export const lmsMatchAnswer = z.object({
   result: z.enum(['NONE', 'MATCH', 'POSSIBLE']),
   tier: z.enum(['T0', 'T1', 'T2', 'T3']).nullable(),
-  student_id: z.string().uuid().nullable(),
+  student_id: z.string().guid().nullable(),
   student_code: z.string().nullable(),
 });
 export const lmsCreateBody = z
@@ -77,7 +77,7 @@ export const lmsCreateBody = z
   .describe('Header Idempotency-Key is required (the LMS request id).');
 export const lmsCreateAnswer = z.object({
   result: z.enum(['CREATED', 'MATCHED', 'REVIEW']),
-  student_id: z.string().uuid(),
+  student_id: z.string().guid(),
   student_code: z.string().optional().describe('Absent on REVIEW'),
 });
 export const lmsUpdateBody = z
@@ -87,4 +87,4 @@ export const lmsUpdateBody = z
     'The changed fields (first_name, last_name, father_name, mother_name, email, date_of_birth, mobile_number, gender, marital_status, permanent_address, landmark, district, taluka, division, pin_code, alternate_mobile_number, alternate_email) plus source_updated_at.',
   );
 export const lmsUpdateAnswer = z.object({ result: z.literal('UPDATED') });
-export const lmsStudentParams = z.object({ studentId: z.string().uuid() });
+export const lmsStudentParams = z.object({ studentId: z.string().guid() });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import {
   idParams, optionalText, optionalWholeNumber, statusBody, uuid, wholeNumber,
 } from '../../shared/validation/common.validation';
@@ -10,7 +11,7 @@ const blankToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? 
 const maxSeatingCapacity = wholeNumber(1, 100000);
 
 /* Yes / No, or null for "not recorded". Absent leaves the column alone on update. */
-const amenity = z.boolean({ invalid_type_error: 'Choose Yes, No or Not recorded' }).nullable().optional();
+const amenity = z.boolean(typeErrors({ invalid: 'Choose Yes, No or Not recorded' })).nullable().optional();
 
 /*
  * One facility row: Yes / No / To be confirmed, plus optional remarks. A row with no availability is
@@ -20,7 +21,7 @@ const facilityEntry = z
   .object({
     availability: z.preprocess(
       blankToNull,
-      z.enum(FACILITY_AVAILABILITY, { errorMap: () => ({ message: 'Choose Yes, No or To be confirmed' }) }).nullable().optional(),
+      z.enum(FACILITY_AVAILABILITY, { error: 'Choose Yes, No or To be confirmed' }).nullable().optional(),
     ),
     remarks: optionalText(200),
   })

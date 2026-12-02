@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { SECTION_KEYS, type SectionKey } from './visibility.types';
 
 /* The tab key in the path. An unknown key is a 422 naming the field, like any other bad input. */
 export const sectionKeySchema = {
   params: z
     .object({
-      key: z.enum(SECTION_KEYS, { errorMap: () => ({ message: `Section must be one of: ${SECTION_KEYS.join(', ')}` }) }),
+      key: z.enum(SECTION_KEYS, { error: `Section must be one of: ${SECTION_KEYS.join(', ')}` }),
     })
     .strict(),
 };
@@ -15,7 +16,7 @@ export const updateVisibilitySchema = {
   params: sectionKeySchema.params,
   body: z
     .object({
-      visible: z.boolean({ required_error: 'visible is required', invalid_type_error: 'visible must be true or false' }),
+      visible: z.boolean(typeErrors({ required: 'visible is required', invalid: 'visible must be true or false' })),
     })
     .strict(),
 };

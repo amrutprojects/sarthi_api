@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import {
   entityName,
   idParams,
@@ -32,7 +33,7 @@ const trackCode = z.string().trim().toUpperCase().regex(LMS_TRACK_CODE_RE, 'Unkn
 
 /* The Technology / 3rd module selections (track codes) offered at the centre. */
 const technologyCodes = z
-  .array(trackCode, { invalid_type_error: 'Technologies must be a list' })
+  .array(trackCode, typeErrors({ invalid: 'Technologies must be a list' }))
   .max(50, 'At most 50 technologies')
   .refine((a) => new Set(a).size === a.length, 'Each technology may be listed only once');
 

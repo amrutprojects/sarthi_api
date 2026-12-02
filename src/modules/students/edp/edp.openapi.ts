@@ -42,7 +42,7 @@ const studentAuth = 'Portal token (`Authorization: Bearer` from /edp/auth/verify
 const adminAuth = 'Tracking panel token (`Authorization: Bearer` from /edp/manage/auth/login).';
 
 const Account = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   first_name: z.string(),
   middle_name: z.string().nullable(),
   last_name: z.string(),
@@ -57,7 +57,7 @@ const OtpTiming = z.object({
   otp_expires_in: z.number().int(),
   resend_after: z.number().int(),
 });
-const Ref = z.object({ id: z.string().uuid(), code: z.string(), name: z.string() });
+const Ref = z.object({ id: z.string().guid(), code: z.string(), name: z.string() });
 const Options = z.object({
   regions: z.array(Ref),
   castes: z.array(Ref),
@@ -97,8 +97,8 @@ const Application = z.object({
   steps: z.object({ basic_completed: z.boolean(), main_completed: z.boolean() }),
   editable: z.boolean(),
   submitted_at: z.string().nullable(),
-  form: z.record(z.string()),
-  barcodes: z.record(z.string()),
+  form: z.record(z.string(), z.string()),
+  barcodes: z.record(z.string(), z.string()),
   draft_files: z.array(FileDto),
   submitted_files: z.array(FileDto.extend({ verified: z.boolean() })),
   registration: z
@@ -107,7 +107,7 @@ const Application = z.object({
       registration_number: z.string().nullable(),
       status: z.string(),
       aadhaar_masked: z.string().nullable(),
-      display: z.record(z.string().nullable()),
+      display: z.record(z.string(), z.string().nullable()),
     })
     .nullable(),
 });
@@ -335,9 +335,9 @@ documentEndpoint({
   response: envelope(
     z.object({
       total: z.number().int(),
-      counts: z.record(z.number().int()),
+      counts: z.record(z.string(), z.number().int()),
       stages: z.array(z.object({ code: Stage, label: z.string(), count: z.number().int() })),
-      follow_ups: z.record(z.number().int()).describe('Students per current follow-up status; NONE = not followed up yet'),
+      follow_ups: z.record(z.string(), z.number().int()).describe('Students per current follow-up status; NONE = not followed up yet'),
     }),
   ),
 });
@@ -351,7 +351,7 @@ documentEndpoint({
   request: { query: manageListQuery },
   response: pagedEnvelope(
     z.object({
-      id: z.string().uuid(),
+      id: z.string().guid(),
       name: z.string(),
       email: z.string(),
       mobile_number: z.string(),
@@ -396,17 +396,17 @@ documentEndpoint({
 });
 
 /* The form's Technology dropdown, the Taluka master feed, and the Center Master of the tracking panel (same centres as /cms/centres). */
-const Option = z.object({ id: z.string().uuid(), name: z.string(), code: z.string().nullable() });
+const Option = z.object({ id: z.string().guid(), name: z.string(), code: z.string().nullable() });
 const TechnologyOption = z.object({ code: z.string().describe('Track code, e.g. T03'), name: z.string() });
 const Centre = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   name: z.string(),
   code: z.string(),
-  stateId: z.string().uuid(),
+  stateId: z.string().guid(),
   stateName: z.string(),
-  districtId: z.string().uuid(),
+  districtId: z.string().guid(),
   districtName: z.string(),
-  talukaId: z.string().uuid().nullable(),
+  talukaId: z.string().guid().nullable(),
   talukaName: z.string().nullable(),
   address: z.string().nullable(),
   pinCode: z.string().nullable(),
@@ -515,7 +515,7 @@ documentEndpoint({
   response: envelope(
     z.object({
       account: z.object({
-        id: z.string().uuid(),
+        id: z.string().guid(),
         name: z.string(),
         email: z.string(),
         mobile_number: z.string(),
@@ -531,8 +531,10 @@ documentEndpoint({
       }),
       registration: z.object({ registration_id: z.string().nullable(), registration_number: z.string().nullable() }).nullable(),
       aadhaar_masked: z.string().nullable(),
-      form: z.record(z.string()).describe('Every form field (aadhaar_number is always empty here)'),
-      display: z.record(z.string().nullable()).describe('Names of the referenced values (caste, centre, district, technology, …)'),
+      form: z.record(z.string(), z.string()).describe('Every form field (aadhaar_number is always empty here)'),
+      display: z
+        .record(z.string(), z.string().nullable())
+        .describe('Names of the referenced values (caste, centre, district, technology, …)'),
       documents: z.array(
         z.object({
           code: z.string(),
@@ -569,7 +571,7 @@ documentEndpoint({
 });
 
 const EdpUser = z.object({
-  id: z.string().uuid(),
+  id: z.string().guid(),
   name: z.string(),
   email: z.string(),
   role: z.enum(['ADMIN', 'VIEWER']),

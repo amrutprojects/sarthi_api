@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, statusBody, uuid } from '../../shared/validation/common.validation';
 import { displayOrder, expectedUpdatedAt, requiredPair, text } from '../cms.text.validation';
 
@@ -10,7 +11,7 @@ import { displayOrder, expectedUpdatedAt, requiredPair, text } from '../cms.text
  * as a constraint violation.
  */
 
-const flag = (label: string) => z.boolean({ invalid_type_error: `${label} must be true or false` });
+const flag = (label: string) => z.boolean(typeErrors({ invalid: `${label} must be true or false` }));
 
 const fields = {
   /* The figure as printed ('1,000+', '36'): one short line of text, whitespace collapsed. */
@@ -57,7 +58,7 @@ export const reorderSchema = {
   body: z
     .object({
       ids: z
-        .array(uuid, { required_error: 'ids is required' })
+        .array(uuid, typeErrors({ required: 'ids is required' }))
         .min(1, 'ids must list the cards')
         .max(999, 'Too many cards')
         .refine((ids) => new Set(ids).size === ids.length, 'Each card may appear only once'),
@@ -69,7 +70,7 @@ export const updateSectionSchema = {
   body: z
     .object({
       heading: requiredPair('Heading', 120),
-      showSection: z.boolean({ required_error: 'showSection is required', invalid_type_error: 'showSection must be true or false' }),
+      showSection: z.boolean(typeErrors({ required: 'showSection is required', invalid: 'showSection must be true or false' })),
       expectedUpdatedAt: expectedUpdatedAt.optional(),
     })
     .strict(),

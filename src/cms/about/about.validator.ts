@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, statusBody, uuid } from '../../shared/validation/common.validation';
 import { displayOrder, expectedUpdatedAt, optionalPair, requiredPair } from '../cms.text.validation';
 
@@ -12,7 +13,7 @@ import { displayOrder, expectedUpdatedAt, optionalPair, requiredPair } from '../
  * and card texts keep their line breaks.
  */
 
-const isActive = z.boolean({ invalid_type_error: 'Status must be true or false' });
+const isActive = z.boolean(typeErrors({ invalid: 'Status must be true or false' }));
 
 /* A partial update of the section: only the keys sent change. */
 export const updateSectionSchema = {
@@ -21,7 +22,7 @@ export const updateSectionSchema = {
       heading: requiredPair('Heading', 120).optional(),
       subtitle: optionalPair('Subtitle', 300).optional(),
       description: requiredPair('Description', 4000, true).optional(),
-      showSection: z.boolean({ invalid_type_error: 'showSection must be true or false' }).optional(),
+      showSection: z.boolean(typeErrors({ invalid: 'showSection must be true or false' })).optional(),
       expectedUpdatedAt: expectedUpdatedAt.optional(),
     })
     .strict()
@@ -78,7 +79,7 @@ export const reorderSchema = {
   body: z
     .object({
       ids: z
-        .array(uuid, { required_error: 'ids is required' })
+        .array(uuid, typeErrors({ required: 'ids is required' }))
         .min(1, 'ids must list the records')
         .max(500, 'Too many records')
         .refine((ids) => new Set(ids).size === ids.length, 'Each record may appear only once'),

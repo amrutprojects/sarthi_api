@@ -63,7 +63,7 @@ documentEndpoint({
 const ReviewDto = registry.register(
   'LmsStudentReview',
   z.object({
-    id: z.string().uuid().describe('Also the student_id the LMS was given'),
+    id: z.string().guid().describe('Also the student_id the LMS was given'),
     status: z.enum(['PENDING', 'DECIDED']),
     lmsTenantCode: z.string(),
     lmsLearnerRef: z.string(),
@@ -77,12 +77,12 @@ const ReviewDto = registry.register(
     gender: z.string().nullable(),
     districtName: z.string().nullable(),
     talukaName: z.string().nullable(),
-    match: z.object({ tier: z.string(), studentId: z.string().uuid(), studentCode: z.string().nullable(), note: z.string() }),
+    match: z.object({ tier: z.string(), studentId: z.string().guid(), studentCode: z.string().nullable(), note: z.string() }),
     decision: z.enum(['SAME_PERSON', 'DIFFERENT_PERSON', 'HOLD']).nullable(),
     decisionReason: z.string().nullable(),
-    decidedById: z.string().uuid().nullable(),
+    decidedById: z.string().guid().nullable(),
     decidedAt: z.string().nullable(),
-    studentId: z.string().uuid().nullable(),
+    studentId: z.string().guid().nullable(),
     createdAt: z.string(),
   }),
 );

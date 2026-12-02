@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 
 /*
  * Home hero request contract.
@@ -15,7 +16,7 @@ import { z } from 'zod';
 const half = (max: number, label: string) => {
   const required = `${label} is required`;
   return z
-    .string({ required_error: required })
+    .string(typeErrors({ required: required }))
     .trim()
     .min(1, required)
     .max(max, `${label} must be at most ${max} characters`)
@@ -50,7 +51,7 @@ export const HERO_LINK_PATTERN = /^\/[A-Za-z0-9._~/?=&%#-]*$/;
 export const isSiteLink = (v: string) => HERO_LINK_PATTERN.test(v) && !v.startsWith('//');
 
 const ctaLink = z
-  .string({ required_error: 'Button link is required' })
+  .string(typeErrors({ required: 'Button link is required' }))
   .trim()
   .min(1, 'Button link is required')
   .max(200, 'Button link must be at most 200 characters')
@@ -90,7 +91,7 @@ export const updateHeroSchema = {
        * messages are the admin screen's own, so a 422 reads the same as its client-side check.
        */
       districtCount: z.coerce
-        .number({ invalid_type_error: 'District count must be a number' })
+        .number(typeErrors({ invalid: 'District count must be a number' }))
         .int('District count must be a whole number')
         .min(0, 'District count cannot be negative')
         .max(9999, 'District count is too large')

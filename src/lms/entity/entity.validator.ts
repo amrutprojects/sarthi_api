@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { entityName, idParams, optionalText, statusBody, uuid } from '../../shared/validation/common.validation';
 import { listQueryAscSchema } from '../../shared/utils/pagination';
 import { DEFAULT_TIME_ZONE, LMS_LANGUAGE_CODES, isIanaTimeZone } from './entity.constants';
@@ -23,10 +24,13 @@ const entityCode = z
   );
 
 /* F-LMS-03-06: one of the platform languages (To Be Confirmed, OQ-023). */
-const defaultLanguage = z.enum(LMS_LANGUAGE_CODES, { errorMap: () => ({ message: 'Select a language.' }) });
+const defaultLanguage = z.enum(LMS_LANGUAGE_CODES, { error: 'Select a language.' });
 
 /* F-LMS-03-07: an IANA zone. */
-const timeZone = z.string({ required_error: 'Select a time zone.' }).trim().refine(isIanaTimeZone, 'Select a time zone.');
+const timeZone = z
+  .string(typeErrors({ required: 'Select a time zone.' }))
+  .trim()
+  .refine(isIanaTimeZone, 'Select a time zone.');
 
 /* F-LMS-03-04 / -05: a selection of records, by id, each at most once. */
 const idSelection = (label: string) =>

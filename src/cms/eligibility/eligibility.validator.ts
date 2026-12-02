@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, statusBody } from '../../shared/validation/common.validation';
 import { listQueryAscSchema } from '../../shared/utils/pagination';
 import { ELIGIBILITY_ITEM_KINDS } from './eligibility.model';
@@ -20,11 +21,11 @@ const bilingual = (max: number, label: string) =>
     })
     .strict();
 
-const kind = z.enum(ELIGIBILITY_ITEM_KINDS, { errorMap: () => ({ message: 'Type must be CRITERION or DOCUMENT' }) });
+const kind = z.enum(ELIGIBILITY_ITEM_KINDS, { error: 'Type must be CRITERION or DOCUMENT' });
 const label = bilingual(300, 'Label');
 const value = bilingual(1000, 'Value');
 const displayOrder = z.coerce
-  .number({ invalid_type_error: 'Enter a whole number' })
+  .number(typeErrors({ invalid: 'Enter a whole number' }))
   .int('Enter a whole number')
   .min(0, 'Display order cannot be negative')
   .max(9999, 'Display order must be at most 9999');
@@ -41,7 +42,7 @@ export const updateEligibilitySettingsSchema = {
       documentsHeading: bilingual(200, 'Documents heading'),
       noteTitle: bilingual(200, 'Note title'),
       noteBody: bilingual(2000, 'Note text'),
-      showNote: z.boolean({ required_error: 'showNote is required', invalid_type_error: 'showNote must be true or false' }),
+      showNote: z.boolean(typeErrors({ required: 'showNote is required', invalid: 'showNote must be true or false' })),
     })
     .strict(),
 };

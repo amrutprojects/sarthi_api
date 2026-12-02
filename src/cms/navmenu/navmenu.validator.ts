@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { optionalPair } from '../cms.text.validation';
 import { NAV_MENU_KEYS, type NavMenuKey } from './navmenu.types';
 
@@ -12,12 +13,12 @@ import { NAV_MENU_KEYS, type NavMenuKey } from './navmenu.types';
 export const updateNavMenuItemSchema = {
   params: z
     .object({
-      key: z.enum(NAV_MENU_KEYS, { errorMap: () => ({ message: `Menu item must be one of: ${NAV_MENU_KEYS.join(', ')}` }) }),
+      key: z.enum(NAV_MENU_KEYS, { error: `Menu item must be one of: ${NAV_MENU_KEYS.join(', ')}` }),
     })
     .strict(),
   body: z
     .object({
-      show: z.boolean({ invalid_type_error: 'show must be true or false' }).optional(),
+      show: z.boolean(typeErrors({ invalid: 'show must be true or false' })).optional(),
       label: optionalPair('Name', 40).nullable().optional(),
     })
     .strict()

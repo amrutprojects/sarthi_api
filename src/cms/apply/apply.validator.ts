@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, statusBody } from '../../shared/validation/common.validation';
 import { listQueryAscSchema } from '../../shared/utils/pagination';
 import { APPLY_ITEM_KINDS } from './apply.model';
@@ -58,17 +59,17 @@ const isHttpsUrl = (v: string): boolean => {
  * comes back as exactly one message on `ctaUrl`.
  */
 const ctaUrl = z
-  .string({ required_error: 'Portal link is required', invalid_type_error: 'Portal link is required' })
+  .string(typeErrors({ required: 'Portal link is required', invalid: 'Portal link is required' }))
   .trim()
   .min(1, 'Portal link is required')
   .max(500, 'Portal link must be at most 500 characters')
   .pipe(z.string().refine(isHttpsUrl, 'Enter a valid https link'));
 
-const kind = z.enum(APPLY_ITEM_KINDS, { errorMap: () => ({ message: 'Type must be STEP or FACT' }) });
+const kind = z.enum(APPLY_ITEM_KINDS, { error: 'Type must be STEP or FACT' });
 const label = bilingual(300, 'Label');
 const value = bilingual(2000, 'Value');
 const displayOrder = z.coerce
-  .number({ invalid_type_error: 'Enter a whole number' })
+  .number(typeErrors({ invalid: 'Enter a whole number' }))
   .int('Enter a whole number')
   .min(0, 'Display order cannot be negative')
   .max(9999, 'Display order must be at most 9999');

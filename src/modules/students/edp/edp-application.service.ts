@@ -38,6 +38,7 @@ import { EdpAccount as EdpAccountEntity, EdpApplication, EdpApplicationFile, typ
 import { ensureApplication } from './edp-account.service';
 import { basicStep, fullForm, mainStep, type SaveStepBody, type SubmitBody } from './edp.validation';
 import { barcodeMap } from '../registration/registration-admin.validation';
+import { reportedIssues } from '../../../shared/validation/error-map';
 import { centreService } from '../../../masters/centre/centre.service';
 import { edpSettingsService } from './edp-settings.service';
 
@@ -83,8 +84,8 @@ function assertEditable(p: EdpApplication) {
   if (!editable(p)) throw AppError.conflict(EDP_MESSAGES.ALREADY_SUBMITTED, EDP_ERROR_CODES.ALREADY_SUBMITTED);
 }
 
-const zodErrors = (issues: { path: (string | number)[]; message: string }[], prefix = 'body'): FieldError[] =>
-  issues.map((i) => ({ field: [prefix, ...i.path].join('.'), message: i.message }));
+const zodErrors = (issues: { code?: string; path: PropertyKey[]; message: string }[], prefix = 'body'): FieldError[] =>
+  reportedIssues(issues).map((i) => ({ field: [prefix, ...i.path].join('.'), message: i.message }));
 
 const digitsOnly = (v: string) => v.replace(/[\s-]/g, '');
 

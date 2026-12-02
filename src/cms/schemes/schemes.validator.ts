@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, statusBody, uuid } from '../../shared/validation/common.validation';
 import { link } from '../cms.link.validation';
 import { displayOrder, expectedUpdatedAt, optionalPair, requiredPair } from '../cms.text.validation';
@@ -38,7 +39,7 @@ const deadline = z
     if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem });
   });
 
-const flag = (label: string) => z.boolean({ invalid_type_error: `${label} must be true or false` });
+const flag = (label: string) => z.boolean(typeErrors({ invalid: `${label} must be true or false` }));
 
 const fields = {
   title: requiredPair('Scheme title', 150),
@@ -96,7 +97,7 @@ export const reorderSchema = {
   body: z
     .object({
       ids: z
-        .array(uuid, { required_error: 'ids is required' })
+        .array(uuid, typeErrors({ required: 'ids is required' }))
         .min(1, 'ids must list the schemes')
         .max(500, 'Too many schemes')
         .refine((ids) => new Set(ids).size === ids.length, 'Each scheme may appear only once'),
@@ -110,7 +111,7 @@ export const updateSectionSchema = {
       heading: requiredPair('Heading', 120),
       subtitle: optionalPair('Subtitle', 300),
       buttonLabel: requiredPair('Default button label', 60),
-      showSection: z.boolean({ required_error: 'showSection is required', invalid_type_error: 'showSection must be true or false' }),
+      showSection: z.boolean(typeErrors({ required: 'showSection is required', invalid: 'showSection must be true or false' })),
       expectedUpdatedAt: expectedUpdatedAt.optional(),
     })
     .strict(),

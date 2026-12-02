@@ -24,6 +24,7 @@ import { validateCandidate } from '../import/row-validator';
 import { adminRegistrationData, barcodeMap } from './registration-admin.validation';
 import { assertNoDependencies } from '../../../shared/dependencies/dependencies';
 import { STUDENT_DEPENDENCIES } from '../student.dependencies';
+import { reportedIssues } from '../../../shared/validation/error-map';
 
 /*
  * The detail page lists documents from DOCUMENTS (the import's list). Document types added to the master since (e.g.
@@ -376,7 +377,7 @@ export const registrationAdminService = {
     const parsed = replaceDocumentsData.safeParse(json);
     const errors: { field: string; message: string }[] = parsed.success
       ? []
-      : parsed.error.issues.map((i) => ({ field: ['body', ...i.path].join('.'), message: i.message }));
+      : reportedIssues(parsed.error.issues).map((i) => ({ field: ['body', ...i.path].join('.'), message: i.message }));
     const barcodes = (parsed.success ? parsed.data.barcodes : undefined) ?? {};
     const masters = await mastersService.loadLookup();
     const { prepared } = await prepareFiles(files, masters, barcodes, errors);
@@ -543,7 +544,7 @@ export const registrationAdminService = {
     const parsed = adminRegistrationData.safeParse(json ?? {});
     const errors: { field: string; message: string }[] = parsed.success
       ? []
-      : parsed.error.issues.map((i) => ({ field: ['body', ...i.path].join('.'), message: i.message }));
+      : reportedIssues(parsed.error.issues).map((i) => ({ field: ['body', ...i.path].join('.'), message: i.message }));
     const data = parsed.success ? parsed.data : null;
     const barcodes = data?.barcodes ?? {};
 

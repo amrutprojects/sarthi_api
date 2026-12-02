@@ -25,7 +25,7 @@ export const LmsCatalogueDto = registry.register(
 );
 export const RoleLmsAccessDto = registry.register(
   'RoleLmsAccess',
-  z.object({ roleId: z.string().uuid(), code: z.string(), name: z.string(), codes: z.array(z.string()) }),
+  z.object({ roleId: z.string().guid(), code: z.string(), name: z.string(), codes: z.array(z.string()) }),
 );
 
 documentEndpoint({

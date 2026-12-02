@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { PROGRAMME_FACT_KEYS, type ProgrammeFactKey } from './programme.model';
 
 const bilingual = (max: number, label: string) =>
@@ -32,7 +33,7 @@ const months = (label: string, max: number) => {
   return z.preprocess(
     (v) => (typeof v === 'number' ? String(v) : v),
     z
-      .string({ required_error: `${label} is required`, invalid_type_error: invalid })
+      .string(typeErrors({ required: `${label} is required`, invalid: invalid }))
       .trim()
       .transform((v, ctx) => {
         const m = MONTHS.exec(v);
@@ -111,11 +112,11 @@ export const programmeStatusSchema = { body: z.object({ isPublished: z.boolean()
 export const programmeFactVisibilitySchema = {
   params: z
     .object({
-      key: z.enum(PROGRAMME_FACT_KEYS, { errorMap: () => ({ message: `Fact must be one of: ${PROGRAMME_FACT_KEYS.join(', ')}` }) }),
+      key: z.enum(PROGRAMME_FACT_KEYS, { error: `Fact must be one of: ${PROGRAMME_FACT_KEYS.join(', ')}` }),
     })
     .strict(),
   /* Strict: this endpoint writes the switch and nothing else. */
-  body: z.object({ show: z.boolean({ required_error: 'show is required', invalid_type_error: 'show must be true or false' }) }).strict(),
+  body: z.object({ show: z.boolean(typeErrors({ required: 'show is required', invalid: 'show must be true or false' })) }).strict(),
 };
 
 export type UpdateProgrammePageBody = z.infer<typeof updateProgrammePageSchema.body>;

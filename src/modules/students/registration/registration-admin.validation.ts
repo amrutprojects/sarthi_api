@@ -35,6 +35,7 @@ export const registrationDocumentSchema = { params: idParams.extend({ documentId
  * files (a required barcode is needed only when that document is uploaded).
  */
 export const barcodeMap = z.record(
+  z.string(),
   z
     .string()
     .trim()

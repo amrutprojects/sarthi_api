@@ -11,7 +11,7 @@ const address = z.string().trim().min(5, 'Must be at least 5 characters').max(30
 /* Same absent / empty semantics as the common optional* validators: absent = leave alone, '' = clear. */
 const optionalParking = z.preprocess(
   (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
-  z.enum(PARKING_OPTIONS, { errorMap: () => ({ message: 'Choose Yes, No or Limited' }) }).nullable().optional(),
+  z.enum(PARKING_OPTIONS, { error: 'Choose Yes, No or Limited' }).nullable().optional(),
 );
 
 /* The editable fields, shared by create and update. */

@@ -13,7 +13,7 @@ import {
 
 const tag = 'LMS reads';
 const ts = z.string().nullable().describe('ISO 8601 instant from the LMS');
-const counts = z.record(z.unknown()).describe('Counts as the LMS sends them, keys in camelCase');
+const counts = z.record(z.string(), z.unknown()).describe('Counts as the LMS sends them, keys in camelCase');
 const SOURCE =
   'Read live from the LMS tenant API (`/tenant/v1`) with the Amrut tenant key; reused for `LMS_READS_CACHE_SECONDS`. ' +
   'Headers `X-Lms-Fetched-At` and `X-Lms-Cache` (HIT / MISS / REVALIDATED). 404 `LMS_READS_DISABLED` while LMS_READS_ENABLED is off; ' +
@@ -112,7 +112,7 @@ const LmsTextDto = registry.register(
   'LmsText',
   z.object({
     text: z.string().describe('The English text, else the first'),
-    languages: z.record(z.string()).describe('Text per language code; empty when the LMS sends plain text'),
+    languages: z.record(z.string(), z.string()).describe('Text per language code; empty when the LMS sends plain text'),
   }),
 );
 const text = LmsTextDto.nullable();

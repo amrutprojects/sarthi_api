@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { typeErrors } from '../../shared/validation/error-map';
 import { idParams, statusBody, uuid } from '../../shared/validation/common.validation';
 import { clean, displayOrder, expectedUpdatedAt, optionalPair, requiredPair } from '../cms.text.validation';
 
@@ -23,7 +24,7 @@ const NAME_RE = /^[\p{L}\p{M}](?:[\p{L}\p{M}\p{N} .,'’()/&-]|\u200C|\u200D)*$/
 const NAME_REQUIRED = 'Name is required';
 const nameHalf = (label: string) =>
   z
-    .string({ required_error: `${label} is required`, invalid_type_error: `${label} must be text` })
+    .string(typeErrors({ required: `${label} is required`, invalid: `${label} must be text` }))
     .transform(clean(false))
     .superRefine((v, ctx) => {
       const message = !v
@@ -38,15 +39,12 @@ const nameHalf = (label: string) =>
 const name = z
   .object(
     { mr: nameHalf('Name (Marathi)'), en: nameHalf('Name (English)') },
-    {
-      required_error: NAME_REQUIRED,
-      invalid_type_error: 'Name must have Marathi and English text, or be null while it is not yet available',
-    },
+    typeErrors({ required: NAME_REQUIRED, invalid: 'Name must have Marathi and English text, or be null while it is not yet available' }),
   )
   .strict()
   .nullable();
 
-const isActive = z.boolean({ invalid_type_error: 'Status must be true or false' });
+const isActive = z.boolean(typeErrors({ invalid: 'Status must be true or false' }));
 
 const memberFields = {
   name,
@@ -86,7 +84,7 @@ export const updateMemberSchema = {
       subtitle: memberFields.subtitle.optional(),
       displayOrder: displayOrder.optional(),
       isActive: isActive.optional(),
-      removePhoto: z.boolean({ invalid_type_error: 'removePhoto must be true or false' }).optional(),
+      removePhoto: z.boolean(typeErrors({ invalid: 'removePhoto must be true or false' })).optional(),
       expectedUpdatedAt: expectedUpdatedAt.optional(),
     })
     .strict(),
@@ -101,7 +99,7 @@ export const reorderSchema = {
   body: z
     .object({
       ids: z
-        .array(uuid, { required_error: 'ids is required' })
+        .array(uuid, typeErrors({ required: 'ids is required' }))
         .min(1, 'ids must list the members')
         .max(500, 'Too many members')
         .refine((ids) => new Set(ids).size === ids.length, 'Each member may appear only once'),
@@ -116,7 +114,7 @@ export const updateSectionSchema = {
       subtitle: optionalPair('Subtitle', 300),
       noticeTitle: optionalPair('Notice heading', 150),
       noticeBody: optionalPair('Notice text', 1000, true),
-      showNotice: z.boolean({ required_error: 'showNotice is required', invalid_type_error: 'showNotice must be true or false' }),
+      showNotice: z.boolean(typeErrors({ required: 'showNotice is required', invalid: 'showNotice must be true or false' })),
       expectedUpdatedAt: expectedUpdatedAt.optional(),
     })
     .strict()
