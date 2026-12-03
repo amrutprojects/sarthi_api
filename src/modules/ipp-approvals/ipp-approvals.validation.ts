@@ -1,7 +1,15 @@
 import { z } from 'zod';
 import { listQuerySchema } from '../../shared/utils/pagination';
 import { idParams, uuid } from '../../shared/validation/common.validation';
-import { BULK_MAX, OFFICER_DISTRICTS_MAX, REASON_MAX, REASON_MIN, STAGES } from './ipp-approvals.constants';
+import {
+  BATCH_STATUSES,
+  BULK_MAX,
+  OFFICER_DISTRICTS_MAX,
+  PAST_LEVELS,
+  REASON_MAX,
+  REASON_MIN,
+  STAGES,
+} from './ipp-approvals.constants';
 import { typedText } from './ipp-text';
 
 export const APPLICATION_VIEWS = ['TO_DECIDE', 'SENT_ON', 'SENT_BACK', 'ALL'] as const;
@@ -19,6 +27,9 @@ export const listApplicationsSchema = {
         'TO_DECIDE = mine to decide now; SENT_ON = above my levels; SENT_BACK = below my levels after a rejection; ALL = what I see',
       ),
     stage: z.enum(STAGES).optional(),
+    past: z.enum(PAST_LEVELS).optional().describe('Forms past this level now (approved by it, wherever they are after it)'),
+    batchStatus: z.enum(BATCH_STATUSES).optional().describe("The status of the form's batch"),
+    course: z.string().trim().min(1).max(200).optional().describe("The batch's technology, as the dashboard names it"),
     batchId: uuid.optional(),
     districtId: uuid.optional(),
   }),
@@ -27,6 +38,7 @@ export const listApplicationsSchema = {
 export const listBatchesSchema = {
   query: list(['receivedAt', 'name'] as const).extend({
     search: z.string().trim().max(100).optional().describe('Code, name or centre'),
+    status: z.enum(BATCH_STATUSES).optional(),
     districtId: uuid.optional(),
   }),
 };

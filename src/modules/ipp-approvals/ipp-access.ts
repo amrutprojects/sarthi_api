@@ -37,17 +37,23 @@ export class SqlParams {
   }
 }
 
-/* What a level sees. */
+/*
+ * Seen by anybody at all: reached 0 is a form whose history IPP's Auditor cleared, not sent to an officer since. Nobody
+ * sees it (lists, counts, batches, dashboard, detail, documents) until IPP sends it to the Divisional Officer again.
+ */
+export const SHOWN_SQL = `a."reached" > 0`;
+
+/* What a level sees (COEP and the final level only what reached them, so never a hidden form). */
 function scopeSql(access: IppAccess, level: Level, p: SqlParams): string {
   switch (level) {
     case 'DIVISION':
-      return `EXISTS (SELECT 1 FROM "user_districts" ud WHERE ud."userId" = ${p.add(access.userId)}::uuid AND ud."districtId" = b."districtId" AND ud."isDelete" = false)`;
+      return `(${SHOWN_SQL} AND EXISTS (SELECT 1 FROM "user_districts" ud WHERE ud."userId" = ${p.add(access.userId)}::uuid AND ud."districtId" = b."districtId" AND ud."isDelete" = false))`;
     case 'COEP':
       return `a."reached" >= ${STAGE_RANK.COEP}`;
     case 'HEAD_OFFICE':
       return `a."reached" >= ${FINAL_RANK}`;
     case 'SUPER_ADMIN':
-      return 'true';
+      return SHOWN_SQL;
   }
 }
 
@@ -57,7 +63,7 @@ const inStages = (stages: readonly Stage[]): string =>
 
 /* The user may see the application. */
 export function visibleSql(access: IppAccess, p: SqlParams): string {
-  if (access.seesAll) return 'true';
+  if (access.seesAll) return SHOWN_SQL;
   return any(access.levels.map((l) => scopeSql(access, l, p)));
 }
 

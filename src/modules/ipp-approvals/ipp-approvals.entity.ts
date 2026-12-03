@@ -7,6 +7,7 @@ import {
   ManyToOne,
   PrimaryColumn,
   PrimaryGeneratedColumn,
+  Unique,
   UpdateDateColumn,
 } from 'typeorm';
 import { AppBaseEntity } from '../../database/base.entity';
@@ -111,7 +112,10 @@ export class IppApplication {
   /* The event that brought it to this stage. */
   @Column({ type: 'varchar', length: 12, name: 'stageEvent' }) stageEvent!: MoveEvent;
   @Column({ type: 'timestamptz', name: 'stageUpdatedAt' }) stageUpdatedAt!: Date;
-  /* The highest level so far: 1 DIVISION, 2 COEP, 3 the final level, 4 APPROVED. */
+  /*
+   * The highest level so far: 1 DIVISION, 2 COEP, 3 the final level, 4 APPROVED. 0: with the IPP Auditor after its history
+   * was cleared, and not sent to an officer since: nobody in Sarthi sees it (ipp-access.ts).
+   */
   @Column({ type: 'smallint' }) reached!: number;
   /* seq of the message the snapshot is from: an older one never replaces it. */
   @Column({ type: 'bigint', name: 'lastSeq' }) lastSeq!: string;
@@ -121,7 +125,10 @@ export class IppApplication {
   batch!: IppBatch;
 }
 
-/* What happened to an application, in order of seq. Append-only (trigger). */
+/*
+ * What happened to an application, in order of seq. Append-only (trigger): the one change allowed is marking a row cleared
+ * (clearedAt and historyClearId, once). Nothing reads a cleared row.
+ */
 @Entity({ name: 'ipp_approval_events' })
 @Index('IDX_ipp_approval_events_application', ['applicationId', 'seq'])
 export class IppApprovalEvent {
@@ -138,6 +145,9 @@ export class IppApprovalEvent {
   @Column({ type: 'varchar', length: 60, name: 'byRole', nullable: true }) byRole!: string | null;
   @Column({ type: 'uuid', name: 'messageId', nullable: true }) messageId!: string | null;
   @Column({ type: 'timestamptz', default: () => 'now()' }) at!: Date;
+  /* Set together when IPP's Auditor cleared the history (both null until then). */
+  @Column({ type: 'timestamptz', name: 'clearedAt', nullable: true }) clearedAt!: Date | null;
+  @Column({ type: 'uuid', name: 'historyClearId', nullable: true }) historyClearId!: string | null;
 
   @ManyToOne('IppApplication', { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'applicationId' })
@@ -146,6 +156,29 @@ export class IppApprovalEvent {
   @ManyToOne('User', { onDelete: 'RESTRICT', nullable: true })
   @JoinColumn({ name: 'byUserId' })
   byUser!: User | null;
+
+  @ManyToOne('IppHistoryClear', { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'historyClearId' })
+  historyClear!: IppHistoryClear | null;
+}
+
+/*
+ * IPP's Auditor cleared the approval history of a form sent back to them (message CLEAR_HISTORY, migration 1799300000000).
+ * Append-only (trigger). Kept for the record only: no API reads it.
+ */
+@Entity({ name: 'ipp_history_clears' })
+@Index('IDX_ipp_history_clears_application', ['applicationId', 'at'])
+@Unique('UQ_ipp_history_clears_message', ['messageId', 'applicationId'])
+export class IppHistoryClear {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ type: 'uuid', name: 'applicationId' }) applicationId!: string;
+  /* The id of IPP's message. */
+  @Column({ type: 'uuid', name: 'messageId' }) messageId!: string;
+  @Column({ type: 'timestamptz', default: () => 'now()' }) at!: Date;
+
+  @ManyToOne('IppApplication', { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'applicationId' })
+  application!: IppApplication;
 }
 
 /* A decision on its way to IPP (outbox): written in the transaction of the decision, sent by the worker. */
@@ -210,4 +243,4 @@ export class UserDistrict extends AppBaseEntity {
   district!: District;
 }
 
-export const IPP_APPROVAL_ENTITIES = [IppBatch, IppApplication, IppApprovalEvent, IppDecision, IppMessage, UserDistrict];
+export const IPP_APPROVAL_ENTITIES = [IppBatch, IppApplication, IppApprovalEvent, IppHistoryClear, IppDecision, IppMessage, UserDistrict];

@@ -22,12 +22,21 @@ export interface MessageAnswer {
 interface Known {
   id: string;
   batchId: string;
+  /* IPP's id of that batch. */
+  batchIppId: string;
   stage: Stage;
+  /* 0 = its history was cleared and no officer has had it since (hidden from everybody). */
+  reached: number;
   /* bigint: text. */
   lastSeq: string;
 }
 
 const refuse = (code: string, message: string) => AppError.conflict(message, code);
+/* RESUBMIT, TRANSFER and CLEAR_HISTORY: only while the form is with the IPP Auditor, where no officer decides. */
+function withAuditorOnly(a: IppMessageApplication, known: Known): void {
+  if (known.stage !== 'AUDITOR')
+    throw refuse(IPP_ERROR.STAGE_MISMATCH, `${a.registration_id} is not with the IPP Auditor (${known.stage})`);
+}
 
 class IppMessageService {
   async receive(req: Request, message: IppMessageInput): Promise<MessageAnswer> {
@@ -45,7 +54,9 @@ class IppMessageService {
       const known = new Map(
         (
           (await m.query(
-            `SELECT "id", "batchId", "stage", "lastSeq" FROM "ipp_applications" WHERE "id" = ANY($1::uuid[]) ORDER BY "id" FOR UPDATE`,
+            `SELECT a."id", a."batchId", b."ippId" AS "batchIppId", a."stage", a."reached", a."lastSeq"
+               FROM "ipp_applications" a JOIN "ipp_batches" b ON b."id" = a."batchId"
+              WHERE a."id" = ANY($1::uuid[]) ORDER BY a."id" FOR UPDATE OF a`,
             [ids],
           )) as Known[]
         ).map((k) => [k.id, k]),
@@ -129,29 +140,92 @@ class IppMessageService {
     known: Known | undefined,
   ): Promise<void> {
     if (!known) {
-      if (a.action === 'UPDATE') throw refuse(IPP_ERROR.APPLICATION_UNKNOWN, `${a.registration_id} was never sent to Sarthi`);
+      if (a.action === 'UPDATE' || a.action === 'TRANSFER' || a.action === 'CLEAR_HISTORY')
+        throw refuse(IPP_ERROR.APPLICATION_UNKNOWN, `${a.registration_id} was never sent to Sarthi`);
       await this.insert(m, message, batchId, a);
       return;
     }
-    if (known.batchId !== batchId) throw refuse(IPP_ERROR.APPLICATION_IN_OTHER_BATCH, `${a.registration_id} is in another batch`);
-
     /* A snapshot older than the one held (or the same one) changes nothing. */
     const newer = message.seq > Number(known.lastSeq);
+    if (a.action === 'TRANSFER') return this.transfer(m, message.seq, batchId, a, known, newer);
+    if (known.batchId !== batchId) throw refuse(IPP_ERROR.APPLICATION_IN_OTHER_BATCH, `${a.registration_id} is in another batch`);
+
+    if (a.action === 'CLEAR_HISTORY') return this.clearHistory(m, message, a, known, newer);
+    /* Its history cleared, and no officer has had it since: what comes now reads as if it were its first time here. */
+    const fresh = Number(known.reached) === 0;
     if (a.action === 'RESUBMIT') {
-      if (known.stage !== 'AUDITOR')
-        throw refuse(IPP_ERROR.STAGE_MISMATCH, `${a.registration_id} is not with the IPP Auditor (${known.stage})`);
+      withAuditorOnly(a, known);
       if (newer) await this.replaceSnapshot(m, message.seq, a);
+      /*
+       * Reached 0 (its history cleared): it reaches the Divisional Officer now, as a form received for the first time (RECEIVED,
+       * never "received again", which would tell of a round before); else as far as it had come.
+       */
+      const event = fresh ? 'RECEIVED' : 'RESUBMITTED';
       await m.query(
-        `UPDATE "ipp_applications" SET "stage" = 'DIVISION', "stageEvent" = 'RESUBMITTED', "stageUpdatedAt" = clock_timestamp() WHERE "id" = $1`,
-        [a.id],
+        `UPDATE "ipp_applications" SET "stage" = 'DIVISION', "stageEvent" = $2, "stageUpdatedAt" = clock_timestamp(),
+           "reached" = GREATEST("reached", ${STAGE_RANK.DIVISION})
+         WHERE "id" = $1`,
+        [a.id, event],
       );
-      await this.event(m, message.id, a, 'RESUBMITTED', 'AUDITOR', 'DIVISION');
+      await this.event(m, message.id, a, event, fresh ? null : 'AUDITOR', 'DIVISION');
       return;
     }
     /* SUBMIT of a form already here is an UPDATE. */
     if (!newer) return;
     await this.replaceSnapshot(m, message.seq, a);
+    /* Hidden since its history was cleared: the correction is in the form's edits, not an event before it is received. */
+    if (fresh) return;
     await this.event(m, message.id, a, 'CORRECTED', known.stage, known.stage);
+  }
+
+  /*
+   * IPP's Auditor moved the form, while it was with them, from the batch from_batch_id to the batch of this message. Only the
+   * batch changes (and the snapshot, when newer): no event, so Sarthi shows the current batch and nothing of the move. Already
+   * in this batch: a repeat, nothing but a newer snapshot.
+   */
+  private async transfer(
+    m: EntityManager,
+    seq: number,
+    batchId: string,
+    a: IppMessageApplication,
+    known: Known,
+    newer: boolean,
+  ): Promise<void> {
+    if (known.batchId !== batchId) {
+      if (known.batchIppId.toLowerCase() !== a.from_batch_id)
+        throw refuse(IPP_ERROR.APPLICATION_IN_OTHER_BATCH, `${a.registration_id} is in another batch`);
+      withAuditorOnly(a, known);
+      await m.query(`UPDATE "ipp_applications" SET "batchId" = $2 WHERE "id" = $1`, [a.id, batchId]);
+    }
+    if (newer) await this.replaceSnapshot(m, seq, a);
+  }
+
+  /*
+   * IPP's Auditor cleared the approval history of the form while it was with them. Its events are marked cleared (every
+   * reader leaves them out) and the clear is kept in ipp_history_clears; nothing else records it: no event, no audit row.
+   * reached = 0: nobody in Sarthi sees the form until IPP sends it to the Divisional Officer again (RESUBMIT).
+   */
+  private async clearHistory(
+    m: EntityManager,
+    message: Pick<IppMessageInput, 'id' | 'seq'>,
+    a: IppMessageApplication,
+    known: Known,
+    newer: boolean,
+  ): Promise<void> {
+    withAuditorOnly(a, known);
+    if (newer) await this.replaceSnapshot(m, message.seq, a);
+    const [clear] = (await m.query(
+      `INSERT INTO "ipp_history_clears" ("applicationId", "messageId", "at") VALUES ($1, $2, clock_timestamp()) RETURNING "id"`,
+      [a.id, message.id],
+    )) as { id: string }[];
+    /* Only what is not cleared yet: a row cleared before keeps its clear (the database allows no other change). */
+    await m.query(
+      `UPDATE "ipp_approval_events" e SET "clearedAt" = c."at", "historyClearId" = c."id"
+         FROM "ipp_history_clears" c
+        WHERE c."id" = $2 AND e."applicationId" = $1 AND e."clearedAt" IS NULL`,
+      [a.id, clear.id],
+    );
+    await m.query(`UPDATE "ipp_applications" SET "reached" = 0 WHERE "id" = $1`, [a.id]);
   }
 
   private async insert(

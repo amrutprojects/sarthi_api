@@ -1,5 +1,5 @@
 import type { IppAccess } from './ipp-access';
-import { approveTo, isLevel, rejectTo, STAGE_LABELS, type IppEvent, type Stage } from './ipp-approvals.constants';
+import { approveTo, isLevel, rejectTo, STAGE_LABELS, type BatchStatus, type IppEvent, type Stage } from './ipp-approvals.constants';
 import type { ApplicationDetailRow, ApplicationListRow, BatchListRow, EventRow } from './ipp-approvals.repository';
 import type { ApplicationView } from './ipp-approvals.validation';
 
@@ -73,6 +73,10 @@ export interface BatchRowDto {
   technology: string | null;
   sentBy: string | null;
   receivedAt: string;
+  /* As IPP sends it: the Auditor of IPP starts the batch and ends it. */
+  status: BatchStatus;
+  startedAt: string | null;
+  endedAt: string | null;
   students: number;
   stages: Record<Stage, number>;
   toDecide: number;
@@ -157,6 +161,9 @@ export const toBatchRowDto = (b: BatchListRow): BatchRowDto => ({
   technology: b.technologyName,
   sentBy: b.sentBy,
   receivedAt: iso(b.receivedAt),
+  status: b.status,
+  startedAt: isoOrNull(b.startedAt),
+  endedAt: isoOrNull(b.endedAt),
   students: b.students,
   stages: b.stages,
   toDecide: b.toDecide,

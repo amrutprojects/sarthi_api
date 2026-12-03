@@ -92,8 +92,10 @@ const documentSchema = z.object({
 });
 
 const applicationSchema = z.object({
-  action: oneOf(['SUBMIT', 'RESUBMIT', 'UPDATE']),
+  action: oneOf(['SUBMIT', 'RESUBMIT', 'UPDATE', 'TRANSFER', 'CLEAR_HISTORY']),
   id: uuid.transform((v) => v.toLowerCase()),
+  /* TRANSFER: IPP's id of the batch the form is moved out of. Required with TRANSFER; absent or null with any other action. */
+  from_batch_id: uuid.nullish().transform((v) => v?.toLowerCase() ?? null),
   registration_id: required(40),
   registration_number: optional(60),
   name: required(200),
@@ -133,13 +135,21 @@ const applicationSchema = z.object({
     .max(50),
 });
 
+/* from_batch_id goes with TRANSFER, and only with it. */
+const messageApplicationSchema = applicationSchema.superRefine((a, ctx) => {
+  if (a.action === 'TRANSFER' && !a.from_batch_id)
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['from_batch_id'], message: 'Required with TRANSFER' });
+  if (a.action !== 'TRANSFER' && a.from_batch_id)
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['from_batch_id'], message: 'Only with TRANSFER' });
+});
+
 export const ippMessageSchema = z.object({
   id: uuid.transform((v) => v.toLowerCase()),
   seq: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
   sent_at: moment,
   batch: batchSchema,
   applications: z
-    .array(applicationSchema)
+    .array(messageApplicationSchema)
     .max(100)
     .refine((list) => new Set(list.map((a) => a.id)).size === list.length, 'An application may be in a message only once'),
 });

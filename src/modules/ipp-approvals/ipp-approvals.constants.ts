@@ -28,6 +28,16 @@ export const STAGE_RANK: Readonly<Record<Stage, number>> = {
 };
 export const FINAL_RANK = STAGE_RANK.HEAD_OFFICE;
 
+/* The levels a form can be past now (GET /applications?past=…, the approval pipeline of the dashboards). */
+export const PAST_LEVELS = ['AUDITOR', 'DIVISION', 'COEP'] as const satisfies readonly Stage[];
+export type PastLevel = (typeof PAST_LEVELS)[number];
+/* The stages of the forms past a level now. */
+export const stagesPast = (level: PastLevel): Stage[] => STAGES.filter((s) => STAGE_RANK[s] > STAGE_RANK[level]);
+
+/* A batch, as IPP sends it: the Auditor of IPP starts it and ends it. */
+export const BATCH_STATUSES = ['NOT_STARTED', 'ONGOING', 'ENDED'] as const;
+export type BatchStatus = (typeof BATCH_STATUSES)[number];
+
 /* The stages where an officer of Sarthi decides. */
 export const LEVELS = ['DIVISION', 'COEP', 'HEAD_OFFICE', 'SUPER_ADMIN'] as const satisfies readonly Stage[];
 export type Level = (typeof LEVELS)[number];
