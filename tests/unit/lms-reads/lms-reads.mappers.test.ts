@@ -365,4 +365,40 @@ describe('lms-reads mappers', () => {
       ],
     });
   });
+
+  it('keeps the mark sources null (not 0) when the LMS hides them (REPORTS_HIDE_MARK_SOURCE)', () => {
+    const a = mapAttendance({
+      group_by: 'day',
+      date_from: '2026-11-01',
+      date_to: '2026-11-02',
+      items: [
+        {
+          code: '2026-11-01',
+          date: '2026-11-01',
+          batches: 1,
+          sessions_held: 2,
+          present: 9,
+          late: 1,
+          absent: 0,
+          excused: 0,
+          group_photos: 1,
+        },
+      ],
+    });
+    expect(a.groupBy).toBe('day');
+    expect(a.items[0]).toMatchObject({
+      code: '2026-11-01',
+      present: 9,
+      groupPhotos: 1,
+      selfCheckIns: null,
+      geoCheckIns: null,
+      selfies: null,
+    });
+    /* A real zero stays a zero. */
+    expect(mapAttendance({ items: [{ code: 'C1', self_check_ins: 0, geo_check_ins: 0, selfies: 0 }] }).items[0]).toMatchObject({
+      selfCheckIns: 0,
+      geoCheckIns: 0,
+      selfies: 0,
+    });
+  });
 });

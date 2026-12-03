@@ -17,7 +17,7 @@ export interface RoleDefinition {
   exceptModules?: string[];
 }
 
-/* ADMIN: an Admin Panel role (Admin Panel menus and permissions). LMS: an LMS role (LMS menus only). */
+/* ADMIN: an Admin Panel role (Admin Panel menus and permissions). LMS: an LMS role (grants nothing since the shared LMS sign-in was removed, 2 Dec 2026). */
 export const ROLE_PLATFORMS = ['ADMIN', 'LMS'] as const;
 export type RolePlatform = (typeof ROLE_PLATFORMS)[number];
 

@@ -45,7 +45,8 @@ export const appConfig = {
       route: env.SMS_ROUTE ?? '4',
       country: env.SMS_COUNTRY ?? '91',
       otpMessage:
-        env.SMS_OTP_MESSAGE ?? 'Your OTP for Entrepreneurship Development Program registration is {otp}. Valid for {seconds} seconds. - Sumago Infotech',
+        env.SMS_OTP_MESSAGE ??
+        'Your OTP for Entrepreneurship Development Program registration is {otp}. Valid for {seconds} seconds. - Sumago Infotech',
     },
     smtp: {
       host: env.SMTP_HOST,
@@ -55,11 +56,6 @@ export const appConfig = {
       pass: env.SMTP_PASS,
       from: env.SMTP_FROM ?? env.SMTP_USER,
     },
-  },
-  lmsIntegration: {
-    secret: env.LMS_INTEGRATION_SECRET ?? '',
-    /* Accepted clock difference between the LMS and this API, in seconds. */
-    maxSkewSeconds: 300,
   },
   /* Link with IPP (contract section 1 and 2); the switches and the address are read from env by src/modules/ipp-approvals. */
   ippLink: {

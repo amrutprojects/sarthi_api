@@ -129,12 +129,6 @@ const schema = z.object({
   API_DOCS_ENABLED: z.enum(['true', 'false']).optional(),
 
   /*
-   * Shared secret the LMS signs its /integration/v1/lms calls with (HMAC-SHA256). Unset = the LMS cannot sign in
-   * Admin Panel users. The LMS holds the same value.
-   */
-  LMS_INTEGRATION_SECRET: z.string().min(32, 'LMS_INTEGRATION_SECRET must be at least 32 characters').optional(),
-
-  /*
    * M1 Amrut → LMS student sync (src/modules/lms-sync). Amrut is a tenant of the LMS and sends its approved
    * students to the LMS tenant API (/tenant/v1) with the tenant API key the LMS Super Admin issued. The key is
    * server-side only: never sent to a browser, never logged. LMS_SYNC_ENABLED=false (default) = no call to the LMS

@@ -12,7 +12,7 @@ import { errorHandler, notFoundHandler } from './middleware/error-handler.middle
 import { requestId } from './middleware/request-id.middleware';
 import swaggerUi from 'swagger-ui-express';
 import { openApiDocument } from './openapi';
-import { apiRouter, integrationRouter, ippIntegrationRouter } from './routes';
+import { apiRouter, ippIntegrationRouter } from './routes';
 import { ApiResponse } from './utils/api-response';
 
 /* Builds the Express app (no listening, no DB connection) so tests can drive it with Supertest. */
@@ -57,17 +57,6 @@ export function createApp(): Express {
   );
   /* IPP's messages (up to 5 MB): before the 10 kb parser below; the router checks the signature before it parses the body. */
   app.use('/integration/v1/ipp', ippIntegrationRouter);
-  /* Before the general JSON parser: integration calls keep their exact body bytes for the signature check. */
-  app.use(
-    '/integration/v1',
-    express.json({
-      limit: '10kb',
-      verify: (req, _res, buf) => {
-        (req as express.Request).rawBody = buf;
-      },
-    }),
-    integrationRouter,
-  );
   /*
    * Also before the general parser, whose limit is far below what the validator allows here: a full
    * Advisory Committee profile is a few hundred KB (see DATA_FIELD_MAX_BYTES in advisory.photo.ts, the

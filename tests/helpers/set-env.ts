@@ -13,7 +13,6 @@ process.env.DOCUMENT_STORAGE_DIR = 'storage-test/documents';
 /* …and always on the local disk: an s3 driver from .env.test or the shell would send test writes and deletes to a real bucket. */
 process.env.STORAGE_DRIVER = 'local';
 /* LMS sign-in endpoints refuse unsigned calls; the tests sign with this test-only secret (.env.test values win if set). */
-process.env.LMS_INTEGRATION_SECRET ??= 'db-test-lms-integration-secret-0123456789';
 /*
  * Values the database tests assert on are pinned with plain assignment, not ??=: globalSetup loads .env.test into the
  * parent process, so the workers already carry its keys, and ??= never replaces one — not even an empty one

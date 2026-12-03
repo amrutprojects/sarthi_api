@@ -13,8 +13,6 @@ import { roleRouter } from './modules/roles-permissions/roles/role.routes';
 import { userRouter } from './modules/users/user.routes';
 import { MASTERS } from './modules/masters';
 import { masterRouter } from './modules/masters/master.routes';
-import { lmsAccessRouter, lmsIntegrationRouter } from './modules/lms-access/lms-access.routes';
-import { lmsReferenceRouter } from './modules/lms-access/lms-reference.routes';
 import { lmsSyncRouter } from './modules/lms-sync/lms-sync.routes';
 import { lmsReadsRouter } from './modules/lms-reads/lms-reads.routes';
 import { attendanceReportsRouter } from './modules/attendance-reports/attendance-reports.routes';
@@ -68,7 +66,6 @@ apiRouter.use('/students', studentRouter);
 apiRouter.use('/student-registrations', registrationRouter);
 apiRouter.use('/permissions', permissionRouter);
 apiRouter.use('/audit-logs', auditLogRouter);
-apiRouter.use('/lms-access', lmsAccessRouter);
 /* M1 Amrut → LMS student sync (sync flags, Push to LMS, Retry). */
 apiRouter.use('/lms-sync', lmsSyncRouter);
 /* M1: Amrut-issued API keys, the LMS student endpoints (X-Api-Key, no session) and their review queue. */
@@ -102,15 +99,8 @@ apiRouter.use('/public/faqs', publicFaqRouter);
 apiRouter.use('/public/eligibility', publicEligibilityRouter);
 apiRouter.use('/public/apply', publicApplyRouter);
 
-/*
- * Service-to-service calls, mounted at /integration/v1 by app.ts (not under /api/v1): no session, each router
- * authenticates its caller by request signature.
- */
-export const integrationRouter = Router();
 /* Calls of IPP, at /integration/v1/ipp: mounted by app.ts on its own, with its own body limit. */
 export { ippIntegrationRouter } from './modules/ipp-approvals/ipp-integration.routes';
-integrationRouter.use('/lms', lmsIntegrationRouter);
-integrationRouter.use('/reference', lmsReferenceRouter);
 apiRouter.use('/public/hero', publicHeroRouter);
 apiRouter.use('/public/board-members', publicBoardRouter);
 apiRouter.use('/public/advisory-committee', publicAdvisoryRouter);

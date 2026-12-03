@@ -16,6 +16,15 @@ import {
 import { lmsReadsController as c } from './lms-reads.controller';
 import {
   liveDataBody,
+  lmsAssessmentResultsQuery,
+  lmsBatchParams,
+  lmsCertificatesQuery,
+  lmsDetailQuery,
+  lmsLearnerProgressQuery,
+  lmsLearnersQuery,
+  lmsProgressQuery,
+  lmsTotQuery,
+  lmsTrainerParams,
   lmsAttendanceQuery,
   lmsCourseParams,
   lmsCoursesQuery,
@@ -67,9 +76,42 @@ lmsReadsRouter.get('/centres', any(P.centres), liveDataGate, validateRequest({ q
 lmsReadsRouter.get('/tracks', any(P.tracks), liveDataGate, validateRequest({ query: lmsListQuery }), c.tracks);
 lmsReadsRouter.get('/districts', any(P.districts), liveDataGate, validateRequest({ query: lmsListQuery }), c.districts);
 lmsReadsRouter.get('/batches', any(P.batches), liveDataGate, validateRequest({ query: lmsListQuery }), c.batches);
+lmsReadsRouter.get(
+  '/batches/:batchCode',
+  any(P.batchDetail),
+  liveDataGate,
+  validateRequest({ params: lmsBatchParams, query: lmsDetailQuery }),
+  c.batchDetail,
+);
 lmsReadsRouter.get('/sessions', any(P.sessions), liveDataGate, validateRequest({ query: lmsListQuery }), c.sessions);
 lmsReadsRouter.get('/live-sessions', any(P.sessions), liveDataGate, validateRequest({ query: lmsLiveSessionsQuery }), c.liveSessions);
 lmsReadsRouter.get('/trainers', any(P.trainers), liveDataGate, validateRequest({ query: lmsListQuery }), c.trainers);
+lmsReadsRouter.get(
+  '/trainers/:trainerCode',
+  any(P.trainerDetail),
+  liveDataGate,
+  validateRequest({ params: lmsTrainerParams, query: lmsDetailQuery }),
+  c.trainerDetail,
+);
+/* MT-66 reads (lms-api tenant-api.md §2b): ToT, progress, learners (at-risk), assessment results, certificates. */
+lmsReadsRouter.get('/tot', any(P.tot), liveDataGate, validateRequest({ query: lmsTotQuery }), c.tot);
+lmsReadsRouter.get('/progress', any(P.progress), liveDataGate, validateRequest({ query: lmsProgressQuery }), c.progress);
+lmsReadsRouter.get(
+  '/learner-progress',
+  any(P.progress),
+  liveDataGate,
+  validateRequest({ query: lmsLearnerProgressQuery }),
+  c.learnerProgress,
+);
+lmsReadsRouter.get('/learners', any(P.learners), liveDataGate, validateRequest({ query: lmsLearnersQuery }), c.learners);
+lmsReadsRouter.get(
+  '/assessment-results',
+  any(P.assessments),
+  liveDataGate,
+  validateRequest({ query: lmsAssessmentResultsQuery }),
+  c.assessmentResults,
+);
+lmsReadsRouter.get('/certificates', any(P.certificates), liveDataGate, validateRequest({ query: lmsCertificatesQuery }), c.certificates);
 lmsReadsRouter.get('/attendance', any(P.attendance), liveDataGate, validateRequest({ query: lmsAttendanceQuery }), c.attendance);
 lmsReadsRouter.get('/courses', any(P.curriculum), dynamicModulesGate, liveDataGate, validateRequest({ query: lmsCoursesQuery }), c.courses);
 lmsReadsRouter.get(

@@ -37,7 +37,11 @@ export const RoleDto = registry.register(
     code: z.string(),
     description: z.string().nullable(),
     isSystem: z.boolean(),
-    platform: z.enum(['ADMIN', 'LMS']).describe('ADMIN: Admin Panel role (Admin Panel permissions). LMS: LMS role (LMS menus only).'),
+    platform: z
+      .enum(['ADMIN', 'LMS'])
+      .describe(
+        'ADMIN: Admin Panel role (Admin Panel permissions). LMS: LMS role (grants nothing since the shared LMS sign-in was removed; kept for existing roles).',
+      ),
     isActive: z.boolean(),
     ...ts,
     permissions: z.array(PermissionRef).optional().describe('Included on GET /roles/{id}'),

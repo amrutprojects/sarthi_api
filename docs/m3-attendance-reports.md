@@ -12,7 +12,9 @@ call). Batch level also reads `GET /tenant/v1/batches` (scope `stats.read`) to p
 
 The LMS answers codes and counts only: `{group_by, date_from, date_to, items: [{code, batches, sessions_held, present,
 late, absent, excused, self_check_ins, geo_check_ins, selfies, group_photos}]}`. No names, learners, pictures or
-locations reach Amrut.
+locations reach Amrut. While the LMS hides how marks were made (`REPORTS_HIDE_MARK_SOURCE`) it leaves out
+`self_check_ins`, `geo_check_ins` and `selfies`; the report then carries `null` for them in every row and in the
+totals (hidden is not zero), and the Panel shows "—".
 
 ## Endpoints (`src/modules/attendance-reports`)
 
@@ -38,8 +40,8 @@ Permissions (any one): `attendance.view`, `reports.view`, `lms.view`. The Panel 
 
 ## Code → name mapping
 
-- **District**: the LMS groups by the centre's district code — the Amrut District Master code it pulled through
-  `/integration/v1/reference` — or, when a centre has none, a key made from the district name (`AHILYANAGAR`), or
+- **District**: the LMS groups by the centre's district code — the LMS entity's own district code (ERD-1; the LMS no
+  longer pulls Amrut's reference data, and `/integration/v1/reference` was removed on 2 Dec 2026) — or, when a centre has none, a key made from the district name (`AHILYANAGAR`), or
   `NOT_SET`. Amrut matches the code to its District Master first, then by the same name key.
 - **Division**: Amrut's District Master has no division column. `MAHARASHTRA_DIVISIONS`
   (`attendance-reports.constants.ts`) holds the 6 divisions and 36 districts with the same codes, keys and aliases as the

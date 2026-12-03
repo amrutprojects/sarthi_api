@@ -206,6 +206,33 @@ describe('reads from the LMS', () => {
     expect(att.body.data).toMatchObject({ groupBy: 'centre', items: [{ code: 'NAG', sessionsHeld: 4, groupPhotos: 4 }] });
   });
 
+  it('attendance by day, with the mark sources the LMS hides kept null', async () => {
+    /* The LMS leaves out self_check_ins, geo_check_ins and selfies while REPORTS_HIDE_MARK_SOURCE is on. */
+    lms.attendanceItems = {
+      day: [
+        {
+          code: '2026-11-20',
+          date: '2026-11-20',
+          batches: 1,
+          sessions_held: 1,
+          present: 18,
+          late: 1,
+          absent: 2,
+          excused: 0,
+          group_photos: 1,
+        },
+      ],
+    };
+    const att = await get('/attendance?groupBy=day&dateFrom=2026-11-01&dateTo=2026-11-28');
+    lms.attendanceItems = {};
+    expect(att.status).toBe(200);
+    check(envelope(LmsAttendanceDto), att.body);
+    expect(lms.calls[0].query).toMatchObject({ group_by: 'day', date_from: '2026-11-01', date_to: '2026-11-28' });
+    expect(att.body.data.groupBy).toBe('day');
+    expect(att.body.data.items[0]).toMatchObject({ code: '2026-11-20', present: 18, selfCheckIns: null, geoCheckIns: null, selfies: null });
+    expect((await get('/attendance?groupBy=week')).status).toBe(422);
+  });
+
   it('caches for LMS_READS_CACHE_SECONDS and says so in the headers', async () => {
     const first = await get('/trainers');
     const second = await get('/trainers');

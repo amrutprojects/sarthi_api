@@ -10,7 +10,10 @@ declare global {
       auth?: AuthUser;
       /* Parsed, validated inputs set by validateRequest(). */
       validated?: { body?: unknown; query?: unknown; params?: unknown };
-      /* Exact request body bytes, kept only on /integration/v1 so its signature can be checked. */
+      /*
+       * Exact request body bytes, kept only for IPP's calls (/integration/v1/ipp) so that their signature can be checked
+       * (src/modules/ipp-approvals/ipp-signature.ts).
+       */
       rawBody?: Buffer;
       /* Set by requireApiKey(): the Amrut-issued key that called (never the secret). */
       apiKey?: ApiKeyPrincipal;

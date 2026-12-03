@@ -3,7 +3,8 @@ import type { PaginationMeta } from '../../utils/api-response';
 /*
  * LMS /tenant/v1 answers (snake_case wire names, docs/openapi/tenant-v1.json on lms-api) → the Panel's camelCase
  * shapes (docs/lms-reads/README.md). Mapping is tolerant: a missing field becomes null (or 0 for a count, [] for a
- * list), so an additive LMS change never breaks a screen. Where an existing Panel endpoint already names the same
+ * list), so an additive LMS change never breaks a screen. A count the LMS may deliberately leave out (the attendance
+ * mark sources) becomes null, never 0. Where an existing Panel endpoint already names the same
  * fact, the same field name is used (the centre fields follow /lms/reference/centres: code, name, districtCode,
  * districtName, centreTypeName, isActive, sourceUpdatedAt).
  */
@@ -496,9 +497,13 @@ export interface LmsAttendanceRow {
   late: number;
   absent: number;
   excused: number;
-  selfCheckIns: number;
-  geoCheckIns: number;
-  selfies: number;
+  /*
+   * How the marks were made. null when the LMS leaves them out (REPORTS_HIDE_MARK_SOURCE on the LMS, decision TC-7):
+   * hidden is not zero, so the Panel shows "—" rather than 0.
+   */
+  selfCheckIns: number | null;
+  geoCheckIns: number | null;
+  selfies: number | null;
   groupPhotos: number;
 }
 
@@ -525,11 +530,423 @@ export function mapAttendance(raw: unknown): LmsAttendance {
         late: num(i.late),
         absent: num(i.absent),
         excused: num(i.excused),
-        selfCheckIns: num(i.self_check_ins),
-        geoCheckIns: num(i.geo_check_ins),
-        selfies: num(i.selfies),
+        selfCheckIns: numOrNull(i.self_check_ins),
+        geoCheckIns: numOrNull(i.geo_check_ins),
+        selfies: numOrNull(i.selfies),
         groupPhotos: num(i.group_photos),
       };
     }),
+  };
+}
+
+/* ================================================================== MT-66 reads (tenant-api.md §2b, 2 Dec 2026) */
+/*
+ * Strictly null-preserving: every count, percentage, date and code the LMS leaves out (or sends as null) stays null,
+ * never 0, so a screen shows "—" for "not reported" and a real 0 only when the LMS said 0. Lists stay [] when absent.
+ */
+
+const plainText = (v: unknown): string | null => mapText(v)?.text ?? null;
+
+/* ------------------------------------------------------------------ batch detail */
+
+export interface LmsBatchTrainer {
+  trainerCode: string | null;
+  displayName: string | null;
+  role: string | null;
+  assignedAt: string | null;
+}
+
+export interface LmsBatchDetail {
+  id: string | null;
+  code: string | null;
+  entityCode: string | null;
+  courseCode: string | null;
+  courseTitle: LmsText | null;
+  centreCode: string | null;
+  centreName: string | null;
+  trackCode: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  module3StartDate: string | null;
+  deliveryMode: string | null;
+  status: string | null;
+  acceptsEnrolment: boolean | null;
+  capacity: number | null;
+  learnersEnrolled: number | null;
+  learnersActive: number | null;
+  learnersCompleted: number | null;
+  learnersWithdrawn: number | null;
+  trainers: LmsBatchTrainer[];
+  updatedAt: string | null;
+}
+
+export function mapBatchDetail(raw: unknown): LmsBatchDetail {
+  const r = obj(raw);
+  return {
+    id: str(r.batch_id),
+    code: str(r.batch_code),
+    entityCode: str(r.entity_code),
+    courseCode: str(r.course_code),
+    courseTitle: mapText(r.course_title),
+    centreCode: str(r.centre_code),
+    centreName: str(r.centre_name),
+    trackCode: str(r.track_code),
+    startDate: str(r.start_date),
+    endDate: str(r.end_date),
+    module3StartDate: str(r.module_3_start_date),
+    deliveryMode: str(r.delivery_mode),
+    status: str(r.status),
+    acceptsEnrolment: boolOrNull(r.accepts_enrolment),
+    capacity: numOrNull(r.capacity),
+    learnersEnrolled: numOrNull(r.learners_enrolled),
+    learnersActive: numOrNull(r.learners_active),
+    learnersCompleted: numOrNull(r.learners_completed),
+    learnersWithdrawn: numOrNull(r.learners_withdrawn),
+    trainers: arr(r.trainers)
+      .map(obj)
+      .map((t) => ({
+        trainerCode: str(t.trainer_code),
+        displayName: str(t.display_name),
+        role: str(t.role),
+        assignedAt: str(t.assigned_at),
+      })),
+    updatedAt: str(r.updated_at),
+  };
+}
+
+/* ------------------------------------------------------------------ trainer detail */
+
+export interface LmsTrainerDetail {
+  id: string | null;
+  code: string | null;
+  displayName: string | null;
+  status: string | null;
+  entityCode: string | null;
+  centreCodes: string[];
+  batchCodes: string[];
+  centres: { code: string | null; name: string | null; districtCode: string | null }[];
+  batches: {
+    batchCode: string | null;
+    role: string | null;
+    status: string | null;
+    startDate: string | null;
+    endDate: string | null;
+    assignedAt: string | null;
+  }[];
+  /* null when the LMS sends no session counts. */
+  sessions: {
+    taken: number | null;
+    upcoming: number | null;
+    notHeld: number | null;
+    cancelled: number | null;
+    lastTakenAt: string | null;
+  } | null;
+  updatedAt: string | null;
+}
+
+export function mapTrainerDetail(raw: unknown): LmsTrainerDetail {
+  const r = obj(raw);
+  const s = r.sessions && typeof r.sessions === 'object' ? obj(r.sessions) : null;
+  return {
+    id: str(r.trainer_id),
+    code: str(r.trainer_code),
+    displayName: str(r.display_name),
+    status: str(r.status),
+    entityCode: str(r.entity_code),
+    centreCodes: strList(r.centre_codes),
+    batchCodes: strList(r.batch_codes),
+    centres: arr(r.centres)
+      .map(obj)
+      .map((c) => ({ code: str(c.centre_code), name: str(c.name), districtCode: str(c.district_code) })),
+    batches: arr(r.batches)
+      .map(obj)
+      .map((b) => ({
+        batchCode: str(b.batch_code),
+        role: str(b.role),
+        status: str(b.status),
+        startDate: str(b.start_date),
+        endDate: str(b.end_date),
+        assignedAt: str(b.assigned_at),
+      })),
+    sessions: s
+      ? {
+          taken: numOrNull(s.taken),
+          upcoming: numOrNull(s.upcoming),
+          notHeld: numOrNull(s.not_held),
+          cancelled: numOrNull(s.cancelled),
+          lastTakenAt: str(s.last_taken_at),
+        }
+      : null,
+    updatedAt: str(r.updated_at),
+  };
+}
+
+/* ------------------------------------------------------------------ ToT batches (L-39) */
+
+export interface LmsTotRecord {
+  trainerCode: string | null;
+  displayName: string | null;
+  status: string | null;
+  daysDone: number | null;
+  score: number | null;
+  resultSetAt: string | null;
+}
+
+export interface LmsTotBatch {
+  id: string | null;
+  entityCode: string | null;
+  title: string | null;
+  deliveryMode: string | null;
+  firstDay: string | null;
+  lastDay: string | null;
+  daysTotal: number | null;
+  status: string | null;
+  nominated: number | null;
+  completed: number | null;
+  notCleared: number | null;
+  records: LmsTotRecord[];
+  updatedAt: string | null;
+}
+
+export function mapTotBatch(raw: unknown): LmsTotBatch {
+  const r = obj(raw);
+  return {
+    id: str(r.tot_batch_id),
+    entityCode: str(r.entity_code),
+    title: plainText(r.title),
+    deliveryMode: str(r.delivery_mode),
+    firstDay: str(r.first_day),
+    lastDay: str(r.last_day),
+    daysTotal: numOrNull(r.days_total),
+    status: str(r.status),
+    nominated: numOrNull(r.nominated),
+    completed: numOrNull(r.completed),
+    notCleared: numOrNull(r.not_cleared),
+    records: arr(r.records)
+      .map(obj)
+      .map((x) => ({
+        trainerCode: str(x.trainer_code),
+        displayName: str(x.display_name),
+        status: str(x.status),
+        daysDone: numOrNull(x.days_done),
+        score: numOrNull(x.score),
+        resultSetAt: str(x.result_set_at),
+      })),
+    updatedAt: str(r.updated_at),
+  };
+}
+
+/* ------------------------------------------------------------------ learner-level rows and the Panel's register */
+
+/*
+ * The Panel's own register entry of a learner row, joined on external_student_id = students.id:
+ * MATCHED (name and code from the register), NOT_IN_REGISTER (no id, or no live student with it),
+ * HIDDEN (the user may not open the student register; the learner code is shown alone).
+ */
+export type RegisterMatch = 'MATCHED' | 'NOT_IN_REGISTER' | 'HIDDEN';
+
+export interface LmsLearnerRef {
+  entityCode: string | null;
+  externalStudentId: string | null;
+  learnerCode: string | null;
+  registerMatch: RegisterMatch;
+  studentName: string | null;
+  studentCode: string | null;
+}
+
+/* The LMS part of a learner reference; the register part is filled in by the service. */
+const learnerRef = (r: Wire): LmsLearnerRef => ({
+  entityCode: str(r.entity_code),
+  externalStudentId: str(r.external_student_id),
+  learnerCode: str(r.learner_code),
+  registerMatch: 'NOT_IN_REGISTER',
+  studentName: null,
+  studentCode: null,
+});
+
+/* ------------------------------------------------------------------ progress */
+
+/* Per batch and module (no external_student_id). */
+export interface LmsProgressRow {
+  entityCode: string | null;
+  batchCode: string | null;
+  centreCode: string | null;
+  trackCode: string | null;
+  moduleNo: number | null;
+  learners: number | null;
+  notStarted: number | null;
+  inProgress: number | null;
+  completed: number | null;
+  completionPct: number | null;
+  avgProgressPct: number | null;
+  avgAttendancePct: number | null;
+  updatedAt: string | null;
+}
+
+export function mapProgressRow(raw: unknown): LmsProgressRow {
+  const r = obj(raw);
+  return {
+    entityCode: str(r.entity_code),
+    batchCode: str(r.batch_code),
+    centreCode: str(r.centre_code),
+    trackCode: str(r.track_code),
+    moduleNo: numOrNull(r.module_no),
+    learners: numOrNull(r.learners),
+    notStarted: numOrNull(r.not_started),
+    inProgress: numOrNull(r.in_progress),
+    completed: numOrNull(r.completed),
+    completionPct: numOrNull(r.completion_pct),
+    avgProgressPct: numOrNull(r.avg_progress_pct),
+    avgAttendancePct: numOrNull(r.avg_attendance_pct),
+    updatedAt: str(r.updated_at),
+  };
+}
+
+/* The module rows of one learner's current enrolment (with external_student_id). */
+export interface LmsLearnerProgressRow extends LmsLearnerRef {
+  batchCode: string | null;
+  enrolmentStatus: string | null;
+  moduleNo: number | null;
+  trackCode: string | null;
+  status: string | null;
+  progressPct: number | null;
+  attendancePct: number | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  updatedAt: string | null;
+}
+
+export function mapLearnerProgressRow(raw: unknown): LmsLearnerProgressRow {
+  const r = obj(raw);
+  return {
+    ...learnerRef(r),
+    batchCode: str(r.batch_code),
+    enrolmentStatus: str(r.enrolment_status),
+    moduleNo: numOrNull(r.module_no),
+    trackCode: str(r.track_code),
+    status: str(r.status),
+    progressPct: numOrNull(r.progress_pct),
+    attendancePct: numOrNull(r.attendance_pct),
+    startedAt: str(r.started_at),
+    completedAt: str(r.completed_at),
+    updatedAt: str(r.updated_at),
+  };
+}
+
+/* ------------------------------------------------------------------ learners (lifecycle, at-risk) */
+
+export interface LmsLearner extends LmsLearnerRef {
+  learnerStatus: string | null;
+  accountStatus: string | null;
+  activatedAt: string | null;
+  enrolmentStatus: string | null;
+  enrolledAt: string | null;
+  enrolmentActivatedAt: string | null;
+  enrolmentEndedAt: string | null;
+  batchCode: string | null;
+  centreCode: string | null;
+  trackCode: string | null;
+  courseCode: string | null;
+  /* Staff-side only (never shown to learners): the at-risk indicators in force. */
+  atRisk: { reasonCode: string | null; raisedAt: string | null }[];
+  updatedAt: string | null;
+}
+
+export function mapLearner(raw: unknown): LmsLearner {
+  const r = obj(raw);
+  return {
+    ...learnerRef(r),
+    learnerStatus: str(r.learner_status),
+    accountStatus: str(r.account_status),
+    activatedAt: str(r.activated_at),
+    enrolmentStatus: str(r.enrolment_status),
+    enrolledAt: str(r.enrolled_at),
+    enrolmentActivatedAt: str(r.enrolment_activated_at),
+    enrolmentEndedAt: str(r.enrolment_ended_at),
+    batchCode: str(r.batch_code),
+    centreCode: str(r.centre_code),
+    trackCode: str(r.track_code),
+    courseCode: str(r.course_code),
+    atRisk: arr(r.at_risk)
+      .map(obj)
+      .map((a) => ({ reasonCode: str(a.reason_code), raisedAt: str(a.raised_at) })),
+    updatedAt: str(r.updated_at),
+  };
+}
+
+/* ------------------------------------------------------------------ assessment results */
+
+export interface LmsAssessmentResult extends LmsLearnerRef {
+  batchCode: string | null;
+  enrolmentStatus: string | null;
+  moduleNo: number | null;
+  assessmentsAttempted: number | null;
+  attemptsSubmitted: number | null;
+  resultsReleased: number | null;
+  lastSubmittedAt: string | null;
+  /* null without a counted record. Bands as the LMS names them (band1 … band5); no score, no pass / fail label. */
+  competencyBandSummary: { componentsBanded: number | null; bands: Record<string, number | null> } | null;
+  updatedAt: string | null;
+}
+
+export function mapAssessmentResult(raw: unknown): LmsAssessmentResult {
+  const r = obj(raw);
+  const c = r.competency_band_summary && typeof r.competency_band_summary === 'object' ? obj(r.competency_band_summary) : null;
+  return {
+    ...learnerRef(r),
+    batchCode: str(r.batch_code),
+    enrolmentStatus: str(r.enrolment_status),
+    moduleNo: numOrNull(r.module_no),
+    assessmentsAttempted: numOrNull(r.assessments_attempted),
+    attemptsSubmitted: numOrNull(r.attempts_submitted),
+    resultsReleased: numOrNull(r.results_released),
+    lastSubmittedAt: str(r.last_submitted_at),
+    competencyBandSummary: c
+      ? {
+          componentsBanded: numOrNull(c.components_banded),
+          bands: Object.fromEntries(Object.entries(obj(c.bands)).map(([k, v]) => [toCamel(k), numOrNull(v)])),
+        }
+      : null,
+    updatedAt: str(r.updated_at),
+  };
+}
+
+/* ------------------------------------------------------------------ certificates */
+
+export interface LmsCertificate extends LmsLearnerRef {
+  batchCode: string | null;
+  centreCode: string | null;
+  districtCode: string | null;
+  trackCode: string | null;
+  enrolmentStatus: string | null;
+  state: string | null;
+  completionStatus: string | null;
+  eligibleAt: string | null;
+  approvedAt: string | null;
+  certificateStatus: string | null;
+  certificateNo: string | null;
+  issueDate: string | null;
+  issuedAt: string | null;
+  updatedAt: string | null;
+}
+
+export function mapCertificate(raw: unknown): LmsCertificate {
+  const r = obj(raw);
+  return {
+    ...learnerRef(r),
+    batchCode: str(r.batch_code),
+    centreCode: str(r.centre_code),
+    districtCode: str(r.district_code),
+    trackCode: str(r.track_code),
+    enrolmentStatus: str(r.enrolment_status),
+    state: str(r.state),
+    completionStatus: str(r.completion_status),
+    eligibleAt: str(r.eligible_at),
+    approvedAt: str(r.approved_at),
+    certificateStatus: str(r.certificate_status),
+    certificateNo: str(r.certificate_no),
+    issueDate: str(r.issue_date),
+    issuedAt: str(r.issued_at),
+    updatedAt: str(r.updated_at),
   };
 }

@@ -74,6 +74,9 @@ describe('lms-reads service', () => {
     await svc.liveSessions({ date: '2026-11-21', deliveryMode: 'ONLINE', centreCode: 'C1' });
     expect(urls[0]).toBe('https://lms.example.test/tenant/v1/attendance?date_from=2026-11-01&date_to=2026-11-21&group_by=batch');
     expect(urls[1]).toBe('https://lms.example.test/tenant/v1/live-sessions?centre_code=C1&date=2026-11-21&delivery_mode=ONLINE');
+    /* The day trend: group_by=day goes to the LMS as it is. */
+    await svc.attendance({ groupBy: 'day', dateFrom: '2026-11-01', dateTo: '2026-11-28' });
+    expect(urls[2]).toBe('https://lms.example.test/tenant/v1/attendance?date_from=2026-11-01&date_to=2026-11-28&group_by=day');
   });
 
   it('rebuilds the client (and drops the cache) when the configuration changes', async () => {
@@ -104,13 +107,27 @@ describe('lms-reads service', () => {
     );
     const err = (await svc.trainers({ page: 1, limit: 10 }).catch((e: unknown) => e)) as AppError;
     expect(err).toBeInstanceOf(AppError);
-    expect(err).toMatchObject({ statusCode: 503, code: 'LMS_KEY_REJECTED' });
+    /* A missing scope names the read's own scope (trainers: stats.read), so the screen says which one to add. */
+    expect(err).toMatchObject({ statusCode: 503, code: 'LMS_SCOPE_MISSING' });
+    expect(err.message).toContain('"stats.read"');
     expect(err.details).toEqual([
-      { field: 'scope', message: 'missing_scope' },
-      { field: 'lmsCode', message: 'FORBIDDEN' },
+      { field: 'scope', message: 'stats.read' },
       { field: 'lmsRequestId', message: 'rq-9' },
     ]);
     expect(JSON.stringify({ ...err, message: err.message })).not.toContain(KEY);
+  });
+
+  it('maps a key refusal without a missing scope to LMS_KEY_REJECTED with the LMS codes', async () => {
+    const { svc } = service(
+      {},
+      () => new Response(JSON.stringify({ error: { code: 'EXTERNAL_KEY_INVALID', message: 'nope', request_id: 'rq-8' } }), { status: 401 }),
+    );
+    const err = (await svc.trainers({ page: 1, limit: 10 }).catch((e: unknown) => e)) as AppError;
+    expect(err).toMatchObject({ statusCode: 503, code: 'LMS_KEY_REJECTED' });
+    expect(err.details).toEqual([
+      { field: 'lmsCode', message: 'EXTERNAL_KEY_INVALID' },
+      { field: 'lmsRequestId', message: 'rq-8' },
+    ]);
   });
 
   it.each([

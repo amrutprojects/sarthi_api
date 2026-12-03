@@ -4,8 +4,8 @@
  * tests/unit/attendance-reports).
  *
  * How codes are matched (docs/m3-attendance-reports.md):
- * - district: the LMS groups by the centre's district code (the Amrut District Master code it pulled through
- *   /integration/v1/reference) or, when a centre has none, a key made from the district name; NOT_SET when neither.
+ * - district: the LMS groups by the centre's district code (the LMS entity's own district code, ERD-1; the same codes
+ *   as the Amrut District Master) or, when a centre has none, a key made from the district name; NOT_SET when neither.
  *   A row is matched to an Amrut district by code first, then by that name key.
  * - division: the LMS's division codes (KONKAN, PUNE, …, NOT_MAPPED). An Amrut district is placed in a division by
  *   MAHARASHTRA_DIVISIONS (matched by district name key, alias or code).
@@ -31,9 +31,10 @@ export interface LmsCountsRow {
   late: number;
   absent: number;
   excused: number;
-  selfCheckIns: number;
-  geoCheckIns: number;
-  selfies: number;
+  /* null while the LMS hides how marks were made (REPORTS_HIDE_MARK_SOURCE): hidden is not zero. */
+  selfCheckIns: number | null;
+  geoCheckIns: number | null;
+  selfies: number | null;
   groupPhotos: number;
 }
 
@@ -74,9 +75,10 @@ export interface Counts {
   excused: number;
   /* present + late + absent + excused: the records the percentages are taken over. */
   marked: number;
-  selfCheckIns: number;
-  geoCheckIns: number;
-  selfies: number;
+  /* How the marks were made; null while the LMS hides it (a total is null when any of its rows is). */
+  selfCheckIns: number | null;
+  geoCheckIns: number | null;
+  selfies: number | null;
   groupPhotos: number;
 }
 
@@ -143,7 +145,11 @@ const ZERO: Counts = {
   selfies: 0,
   groupPhotos: 0,
 };
-const COUNT_KEYS = Object.keys(ZERO) as (keyof Counts)[];
+type MarkSourceKey = 'selfCheckIns' | 'geoCheckIns' | 'selfies';
+const MARK_SOURCE_KEYS: MarkSourceKey[] = ['selfCheckIns', 'geoCheckIns', 'selfies'];
+const COUNT_KEYS = (Object.keys(ZERO) as (keyof Counts)[]).filter(
+  (k): k is Exclude<keyof Counts, MarkSourceKey> => !MARK_SOURCE_KEYS.includes(k as MarkSourceKey),
+);
 
 const countsOf = (r: LmsCountsRow): Counts => ({
   batches: r.batches,
@@ -161,7 +167,14 @@ const countsOf = (r: LmsCountsRow): Counts => ({
 
 export function sumCounts(rows: Counts[]): Counts {
   const t = { ...ZERO };
-  for (const r of rows) for (const k of COUNT_KEYS) t[k] += r[k];
+  for (const r of rows) {
+    for (const k of COUNT_KEYS) t[k] += r[k];
+    for (const k of MARK_SOURCE_KEYS) {
+      const v = r[k];
+      const sum = t[k];
+      t[k] = v === null || sum === null ? null : sum + v;
+    }
+  }
   return t;
 }
 
