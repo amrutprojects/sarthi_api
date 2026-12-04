@@ -1,14 +1,15 @@
 import type { EntityManager } from 'typeorm';
 import { AppDataSource } from '../../config/database.config';
 import { likePattern } from '../../shared/utils/pagination';
-import { aboveSql, belowSql, canDecideSql, SqlParams, visibleSql, type IppAccess } from './ipp-access';
+import { aboveSql, belowSql, canDecideSql, SHOWN_SQL, SqlParams, visibleSql, type IppAccess } from './ipp-access';
 import { STAGES, stagesPast, type BatchStatus, type IppEvent, type Level, type Stage } from './ipp-approvals.constants';
 import type { SnapshotDocument, SnapshotEdit, SnapshotField } from './ipp-approvals.entity';
 import { APPLICATION_VIEWS, type ApplicationView, type ListApplicationsQuery, type ListBatchesQuery } from './ipp-approvals.validation';
 
 /*
  * Reads of the IPP approvals. Every query of applications or batches goes through the conditions of ipp-access.ts: what a
- * user may not see is not selected, whatever id they ask for.
+ * user may not see is not selected, whatever id they ask for. An event that IPP's Auditor cleared ("clearedAt") is read by
+ * nothing: not the history, not lastEvent, not whether a level decided the form before.
  */
 const manager = (m?: EntityManager) => m ?? AppDataSource.manager;
 
@@ -92,7 +93,7 @@ const COURSE = `coalesce(nullif(btrim(b."technologyName"), ''), 'Course not set'
  * The level the form is at decided it before (approved it and it came back after a rejection, or rejected it): approving it
  * now is a second approval, which needs a reason (a first one does not). Over ipp_applications `a`.
  */
-const DECIDED_HERE = `EXISTS (SELECT 1 FROM "ipp_approval_events" de WHERE de."applicationId" = a."id"
+const DECIDED_HERE = `EXISTS (SELECT 1 FROM "ipp_approval_events" de WHERE de."applicationId" = a."id" AND de."clearedAt" IS NULL
   AND de."event" IN ('APPROVED', 'REJECTED') AND de."fromStage" = a."stage")`;
 
 /* lastEvent: the latest one that moved the form, so a correction does not hide why it was sent back (a."stageEvent" is the same event). */
@@ -102,7 +103,8 @@ const ROW = `
   d."id" AS "districtId", d."name" AS "districtName",
   (SELECT jsonb_build_object('event', e."event", 'from', e."fromStage", 'to', e."toStage", 'reason', e."reason", 'by', e."byName",
                              'role', e."byRole", 'at', e."at")
-     FROM "ipp_approval_events" e WHERE e."applicationId" = a."id" AND e."event" <> 'CORRECTED' ORDER BY e."seq" DESC LIMIT 1) AS "lastEvent",
+     FROM "ipp_approval_events" e WHERE e."applicationId" = a."id" AND e."clearedAt" IS NULL AND e."event" <> 'CORRECTED'
+    ORDER BY e."seq" DESC LIMIT 1) AS "lastEvent",
   ${DECIDED_HERE} AS "decidedHere"`;
 
 const DETAIL = `
@@ -173,7 +175,7 @@ class IppApprovalsRepository {
   history(id: string): Promise<EventRow[]> {
     return AppDataSource.query(
       `SELECT "event", "fromStage" AS "from", "toStage" AS "to", "reason", "byName" AS "by", "byRole" AS "role", "at"
-         FROM "ipp_approval_events" WHERE "applicationId" = $1 ORDER BY "seq" DESC`,
+         FROM "ipp_approval_events" WHERE "applicationId" = $1 AND "clearedAt" IS NULL ORDER BY "seq" DESC`,
       [id],
     );
   }
@@ -317,11 +319,14 @@ type FormFigure = keyof DashboardRow['pipeline'] | 'inTraining';
  * The figures of the dashboards, over every application, or those of the given districts (a Divisional Officer's). Counts
  * only, no person: the Head Office and the COEP read the whole programme here. The pipeline counts where the forms are now
  * (a form sent back counts at the level it is at again). A batch is ongoing from when the Auditor of IPP started it until
- * they end it (ipp_batches.status, as IPP sends it).
+ * they end it (ipp_batches.status, as IPP sends it). A form nobody sees (its history cleared in IPP, not sent to an officer
+ * since: ipp-access.ts) is not counted, nor a batch of only such forms.
  */
 export async function dashboardFigures(access: IppAccess, districtIds: readonly string[] | null): Promise<DashboardRow> {
   /* Each query its own parameters: a query is sent exactly the ones it uses. */
   const inScope = (p: SqlParams) => (districtIds ? `b."districtId" = ANY(${p.add(districtIds)}::uuid[])` : 'true');
+  /* FROM and WHERE of the forms counted: in scope, and seen by somebody. */
+  const shownForms = (p: SqlParams) => `${FROM} WHERE ${inScope(p)} AND ${SHOWN_SQL}`;
   const ongoing = `b."status" = 'ONGOING'`;
   const ended = `b."status" = 'ENDED'`;
   const query = <T>(build: (p: SqlParams) => string): Promise<T[]> => {
@@ -345,21 +350,24 @@ export async function dashboardFigures(access: IppAccess, districtIds: readonly 
         `count(*) FILTER (WHERE ${when})::int AS "${key}"`,
         `count(*) FILTER (WHERE ${when} AND ${seen})::int AS "open_${key}"`,
       ]);
-      return `SELECT ${columns.join(', ')} ${FROM} WHERE ${inScope(p)}`;
+      return `SELECT ${columns.join(', ')} ${shownForms(p)}`;
     }),
     query<DashboardRow['batches'] & { open_batches: number; open_ongoing: number; open_ended: number }>((p) => {
       /* A batch is seen when one of its forms is (GET /batches). */
       const seen = `EXISTS (SELECT 1 FROM "ipp_applications" a WHERE a."batchId" = b."id" AND ${visibleSql(access, p)})`;
+      /* Not a batch whose every form is hidden. */
+      const hidden = `EXISTS (SELECT 1 FROM "ipp_applications" a WHERE a."batchId" = b."id")
+        AND NOT EXISTS (SELECT 1 FROM "ipp_applications" a WHERE a."batchId" = b."id" AND ${SHOWN_SQL})`;
       return `SELECT count(*)::int AS "total", count(*) FILTER (WHERE ${ongoing})::int AS "ongoing",
                 count(*) FILTER (WHERE ${ended})::int AS "ended",
                 count(*) FILTER (WHERE ${seen})::int AS "open_batches",
                 count(*) FILTER (WHERE ${ongoing} AND ${seen})::int AS "open_ongoing",
                 count(*) FILTER (WHERE ${ended} AND ${seen})::int AS "open_ended"
-           FROM "ipp_batches" b WHERE ${inScope(p)}`;
+           FROM "ipp_batches" b WHERE ${inScope(p)} AND NOT (${hidden})`;
     }),
     query<DashboardRow['courses'][number]>(
       (p) => `SELECT ${COURSE} AS "name", count(*)::int AS "applications", count(*) FILTER (WHERE a."stage" = 'APPROVED')::int AS "enrolled"
-         ${FROM} WHERE ${inScope(p)} GROUP BY 1 ORDER BY "enrolled" DESC, "applications" DESC, lower(${COURSE})`,
+         ${shownForms(p)} GROUP BY 1 ORDER BY "enrolled" DESC, "applications" DESC, lower(${COURSE})`,
     ),
   ]);
   return {

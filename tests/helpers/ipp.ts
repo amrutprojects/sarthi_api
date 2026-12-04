@@ -211,7 +211,8 @@ export async function divisionalOfficer(districtIds: string[], name?: string): P
 /* Empties the module's own tables (and the switch), keeping users, roles and districts. */
 export async function resetIpp(): Promise<void> {
   await AppDataSource.query(
-    `TRUNCATE "ipp_decisions", "ipp_approval_events", "ipp_messages", "ipp_applications", "ipp_batches", "audit_logs", "idempotency_keys"`,
+    `TRUNCATE "ipp_decisions", "ipp_approval_events", "ipp_history_clears", "ipp_messages", "ipp_applications", "ipp_batches", "audit_logs",
+       "idempotency_keys"`,
   );
   await AppDataSource.query(`DELETE FROM "panel_settings" WHERE "key" = 'ipp.head_office_approval'`);
   await removeIppStudents();

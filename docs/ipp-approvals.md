@@ -21,6 +21,10 @@ the contract in IPP's repository: `ipp_backend/docs/SARTHI_LINK.md`. This file d
 - What a user sees: a Divisional Officer the applications of batches of their districts; COEP what has reached COEP at least once; the Head Officer
   what has reached the final level at least once; Super Admin, and a user with only `ipp-approvals.view`, everything (read-only). Someone with more
   than one of these permissions sees all of what each allows. What a user may not see answers 404.
+- Nobody sees a form with `reached` = 0 (internal: its approval history was cleared in IPP, see "Messages of IPP"): no list, count, batch,
+  dashboard figure, detail or document (404) holds it, for any user. Once IPP sends it to the Divisional Officer again (`RESUBMIT`) the rules
+  above apply as for a new form: the Divisional Officer and the Super Admin see it at once, COEP once it reaches COEP, the Head Officer once it
+  reaches the final level.
 - The switch "Head Office approval" (panel_settings `ipp.head_office_approval`, default on). Changing it moves everything waiting at the other final
   stage, in the same transaction (event `MOVED`, decision `MOVE` to IPP).
 - The roles `DIVISIONAL_OFFICER`, `COEP` and `HEAD_OFFICER` hold IPP Approvals permissions only (`ipp-approvals.*`; RbacService rule 8): Roles &
@@ -30,8 +34,14 @@ the contract in IPP's repository: `ipp_backend/docs/SARTHI_LINK.md`. This file d
 
 ## Data
 
-`ipp_batches`, `ipp_applications` (snapshot of the form, the documents' list, the stage, `reached` = highest level so far, `lastSeq`),
+`ipp_batches`, `ipp_applications` (snapshot of the form, the documents' list, the stage, `reached` = highest level so far: 1 DIVISION … 4
+APPROVED, 0 = with the Auditor after a clear and not sent to an officer since; `lastSeq`),
 `ipp_approval_events` (append-only), `ipp_decisions` (outbox to IPP), `ipp_messages` (ids of IPP's messages already done), `user_districts`.
+
+Internal, read by no API (migration `1799300000000-IppHistoryClear`): `ipp_history_clears` (append-only: one row per `CLEAR_HISTORY`, with the
+application, IPP's message id and when) and, on `ipp_approval_events`, `clearedAt` + `historyClearId` (both set or both empty). The database
+refuses every UPDATE and DELETE of an event but the one that marks it cleared (these two columns from empty to a value, every other column
+unchanged); a cleared event never changes again.
 
 Events: `RECEIVED`, `RESUBMITTED`, `CORRECTED`, `APPROVED`, `REJECTED`, `MOVED`.
 
@@ -113,7 +123,7 @@ sends them (the Auditor of IPP starts and ends the batch).
   of those.
 - With more than one level, `SENT_ON` / `SENT_BACK` look at the levels that cover that application: for a Divisional Officer who is also COEP, a form
   of another district sent back to DIVISION is `SENT_BACK`. Without a level both are empty. A correction (`CORRECTED`) moves nothing: a form sent
-  back stays `SENT_BACK`, and `lastEvent` still says why; `history` has every event.
+  back stays `SENT_BACK`, and `lastEvent` still says why; `history` has every event (but those cleared in IPP).
 - `sortOrder` is `ASC` / `DESC` (default `DESC`), as in every list of this API.
 - The permission catalogue has the menus `ipp-approvals` and `ipp-officers`; the codes used are `ipp-approvals.view`, `.division-officer`, `.coep`,
   `.head-office`, `ipp-officers.view`, `ipp-officers.update`.
@@ -127,7 +137,19 @@ sends them (the Auditor of IPP starts and ends the batch).
 - District of the batch, among the active districts (of the state, when Sarthi has a state with IPP's `state_code`): by code (any case, with or without
   the state in front: `PUN` = `MH-PUN`), else by name, else by a known other spelling (former and Marathi names). No match, more than one, or a code
   that means one district and a name that plainly means another → 409 `DISTRICT_UNKNOWN`: a batch never goes to the officers of a guessed district.
-- An application that is in another batch → 409 `APPLICATION_IN_OTHER_BATCH` for every action.
+- Actions `SUBMIT`, `RESUBMIT`, `UPDATE` as in the contract; `RESUBMIT` also sets `reached` to at least 1. `TRANSFER` and `CLEAR_HISTORY` come
+  only while the form is with IPP's Auditor (`AUDITOR`), where no officer decides; IPP sends the `RESUBMIT` that brings it back after them.
+- `TRANSFER` (`from_batch_id` = IPP's id of the batch it leaves: required with `TRANSFER`, refused with any other action → 422): the Auditor moved
+  the form to the batch of the message. Unknown → 409 `APPLICATION_UNKNOWN`; already in the message's batch → a repeat (a newer snapshot replaces
+  the form, nothing else); in the batch `from_batch_id` and at `AUDITOR` → `batchId` is the message's batch (and a newer snapshot replaces the
+  form); in that batch at another stage → 409 `STAGE_MISMATCH`; in any other batch → 409 `APPLICATION_IN_OTHER_BATCH`. No event: Sarthi shows
+  the current batch only, never a move. A batch's `size` is shown as IPP sends it (the capacity saved on the batch).
+- `CLEAR_HISTORY` (internal): the Auditor cleared the approval history of the form. Unknown → 409 `APPLICATION_UNKNOWN`; another batch → 409
+  `APPLICATION_IN_OTHER_BATCH`; not at `AUDITOR` → 409 `STAGE_MISMATCH`. Else a newer snapshot replaces the form, every event of it not yet
+  cleared gets `clearedAt` + `historyClearId`, one `ipp_history_clears` row is written and `reached` = 0. No event and no audit-log row: nothing a
+  user can read says that a clear happened. Every reader leaves cleared events out: `history`, `lastEvent`, and the second-approval rule (the
+  next approval at a level after a clear needs no reason). Until the `RESUBMIT`, nobody sees the form (`reached` = 0, "Who decides what").
+- An application that is in another batch → 409 `APPLICATION_IN_OTHER_BATCH` for every action but `TRANSFER` (above).
 - An older `seq` changes neither the form nor the batch and leaves no event; an older `RESUBMIT` still brings the form back to DIVISION.
 - The headers are checked before the body is read, and the signature over the raw bytes before they are parsed. Of a malformed message the first 20
   places are named, never a value. Only a masked Aadhaar number is accepted (and stored as `XXXX-XXXX-1234`; the database refuses any other form).

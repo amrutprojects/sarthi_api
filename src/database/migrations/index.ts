@@ -8,6 +8,7 @@ import { IppApprovalReasons1799000000000 } from './1799000000000-IppApprovalReas
 import { IppOfficerRolesScope1799100000000 } from './1799100000000-IppOfficerRolesScope';
 import { IppBatchRuns1799200000000 } from './1799200000000-IppBatchRuns';
 import { SarthiWording1799300000000 } from './1799300000000-SarthiWording';
+import { IppHistoryClear1799300000000 } from './1799300000000-IppHistoryClear';
 import { RoleMenuVisibility1792100000000 } from './1792100000000-RoleMenuVisibility';
 import { StudentImport1792200000000 } from './1792200000000-StudentImport';
 import { IdempotencyKeys1792300000000 } from './1792300000000-IdempotencyKeys';
@@ -221,4 +222,6 @@ export const MIGRATIONS = [
   IppBatchRuns1799200000000,
   /* The programme's seeded texts say Sarthi, not its earlier name AMRUT Kalash. */
   SarthiWording1799300000000,
+  /* IPP's Auditor clears the approval history of a form sent back to them (kept, read by no API). */
+  IppHistoryClear1799300000000,
 ];

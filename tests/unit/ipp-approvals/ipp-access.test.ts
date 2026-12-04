@@ -41,12 +41,30 @@ describe('what a user decides and sees', () => {
 
   it('the SQL conditions: nothing for nobody, the user id always as a parameter', () => {
     expect(canDecideSql(accessOf(user([VIEW]), true), new SqlParams())).toBe('false');
-    expect(visibleSql(accessOf(user([VIEW]), true), new SqlParams())).toBe('true');
+    /* Everything, but a form whose history IPP cleared and that has reached no officer since. */
+    expect(visibleSql(accessOf(user([VIEW]), true), new SqlParams())).toBe('a."reached" > 0');
     const p = new SqlParams();
     const sql = visibleSql(accessOf(user([VIEW, DO, COEP]), true), p);
     expect(p.values).toEqual(['00000000-0000-4000-8000-000000000001']);
     expect(sql).toContain('$1::uuid');
     expect(sql).toContain('a."reached" >= 2');
+  });
+
+  it('a form that has reached no officer since its history was cleared is seen by nobody', () => {
+    for (const [permissions, roles] of [
+      [[VIEW], []],
+      [[VIEW, DO], []],
+      [[VIEW, COEP], []],
+      [[VIEW, HO], []],
+      [[VIEW, DO, COEP, HO], ['SUPER_ADMIN']],
+    ] as [string[], string[]][]) {
+      const access = accessOf(user(permissions, roles), true);
+      const sql = visibleSql(access, new SqlParams());
+      /* Each level's condition asks for reached 1 or more: reached 0 meets none. */
+      for (const part of sql.split(' OR ')) {
+        expect([permissions, part]).toEqual([permissions, expect.stringMatching(/a\."reached" (> 0|>= [23])/)]);
+      }
+    }
   });
 });
 
